@@ -9,9 +9,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Metro do Porto — Live",
+  title: "Transportes do Porto — Live",
   description:
-    "Mapa interativo 3D em tempo real da rede do Metro do Porto — Linhas A, B, C, D, E e F.",
+    "Metro do Porto & STCP em tempo real — mapa interativo 3D da Área Metropolitana do Porto.",
 };
 
 export const viewport: Viewport = {

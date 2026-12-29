@@ -354,8 +354,11 @@ export default function DetailPanel({
               <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-4 pt-2 pb-3 md:pt-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <div
-                    className="flex h-11 shrink-0 items-center justify-center rounded-2xl px-3 text-base font-extrabold text-white shadow-md ring-2 ring-white"
-                    style={{ backgroundColor: line?.color ?? "#0284c7" }}
+                    className="flex h-11 shrink-0 items-center justify-center rounded-2xl px-3 text-base font-extrabold shadow-md ring-2 ring-white"
+                    style={{
+                      backgroundColor: line?.color ?? "#0072CE",
+                      color: line?.textColor ?? "#FFFFFF",
+                    }}
                   >
                     {stcpVehicle.lineId}
                   </div>
@@ -462,8 +465,11 @@ export default function DetailPanel({
                   return (
                     <span
                       key={lid}
-                      className="rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs"
-                      style={{ backgroundColor: line?.color ?? "#0284c7" }}
+                      className="rounded-full px-2.5 py-0.5 text-[11px] font-bold shadow-xs"
+                      style={{
+                        backgroundColor: line?.color ?? "#0072CE",
+                        color: line?.textColor ?? "#FFFFFF",
+                      }}
                     >
                       {lid}
                     </span>
@@ -512,8 +518,11 @@ export default function DetailPanel({
                     >
                       <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold text-white"
-                          style={{ backgroundColor: line?.color ?? "#0284c7" }}
+                          className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold"
+                          style={{
+                            backgroundColor: line?.color ?? "#0072CE",
+                            color: line?.textColor ?? "#FFFFFF",
+                          }}
                         >
                           {v.lineId}
                         </span>

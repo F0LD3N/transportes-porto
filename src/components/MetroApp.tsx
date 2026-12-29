@@ -10,7 +10,7 @@ import {
   PORTO_CENTER,
   stationMap,
 } from "@/lib/metro-engine";
-import { stcpLines, stcpStopMap } from "@/lib/stcp-engine";
+import { stcpLineMap, stcpLines, stcpStopMap } from "@/lib/stcp-engine";
 import Sidebar from "@/components/Sidebar";
 import BottomBar from "@/components/BottomBar";
 import DetailPanel from "@/components/DetailPanel";
@@ -23,8 +23,10 @@ import {
 } from "@/types/metro";
 import {
   DEFAULT_ACTIVE_STCP_LINES,
+  STCP_GROUP_MAP,
   type RawLiveStcpVehicle,
   type StcpDataSource,
+  type StcpGroupId,
   type StcpStopWithLines,
   type StcpVehicle,
   type StcpVehiclesApiResponse,
@@ -37,7 +39,7 @@ const MetroMap = dynamic(() => import("@/components/MetroMap"), {
     <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#eef2f6] text-slate-600">
       <Image
         src="/metroportologo.svg"
-        alt="Metro do Porto"
+        alt="Transportes do Porto"
         width={48}
         height={48}
         unoptimized
@@ -175,21 +177,45 @@ export default function MetroApp() {
     setVisibleLines(new Set(ALL_LINE_IDS));
   }, []);
 
-  const handleToggleStcpLine = useCallback((lineId: string) => {
+  // Clicking a group highlights/shows ALL lines in that group
+  const handleSelectStcpGroup = useCallback((groupId: StcpGroupId) => {
+    const group = STCP_GROUP_MAP.get(groupId);
+    if (!group) return;
+    setSelectedStcpVehicleId(null);
+    setSelectedStcpStopId(null);
     setVisibleStcpLines((prev) => {
-      const next = new Set(prev);
-      if (next.has(lineId)) {
-        if (next.size === 1) return new Set(stcpLines.map((l) => l.id));
-        next.delete(lineId);
-      } else {
-        next.add(lineId);
+      const allSelected =
+        prev.size === group.lineIds.length &&
+        group.lineIds.every((id) => prev.has(id));
+      if (allSelected) {
+        return new Set(DEFAULT_ACTIVE_STCP_LINES);
       }
-      return next;
+      return new Set(group.lineIds);
     });
   }, []);
 
+  // Clicking an individual STCP line focuses that single line & centers gently on it
+  const handleFocusStcpLine = useCallback(
+    (lineId: string) => {
+      setSelectedStcpVehicleId(null);
+      setSelectedStcpStopId(null);
+      setVisibleStcpLines((prev) => {
+        if (prev.size === 1 && prev.has(lineId)) {
+          return new Set(DEFAULT_ACTIVE_STCP_LINES);
+        }
+        return new Set([lineId]);
+      });
+      const line = stcpLineMap.get(lineId);
+      if (line && line.stops.length > 0) {
+        const mid = line.stops[Math.floor(line.stops.length / 2)];
+        triggerFlyTo(mid.lng, mid.lat, 13.0);
+      }
+    },
+    [triggerFlyTo]
+  );
+
   const handleResetStcpLines = useCallback(() => {
-    setVisibleStcpLines(new Set(stcpLines.map((l) => l.id)));
+    setVisibleStcpLines(new Set(DEFAULT_ACTIVE_STCP_LINES));
   }, []);
 
   const handleSelectStation = useCallback((stationId: string) => {
@@ -378,7 +404,8 @@ export default function MetroApp() {
         activeStcpCount={activeStcpVehicles.length}
         stcpLineCounts={stcpLineCounts}
         visibleStcpLines={visibleStcpLines}
-        onToggleStcpLine={handleToggleStcpLine}
+        onSelectStcpGroup={handleSelectStcpGroup}
+        onFocusStcpLine={handleFocusStcpLine}
         onResetStcpLines={handleResetStcpLines}
         onPickStcpStop={handlePickStcpStop}
       />

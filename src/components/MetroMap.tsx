@@ -31,18 +31,20 @@ import {
   stcpStopMap,
 } from "@/lib/stcp-engine";
 import { createMetroTrainFactory } from "@/lib/metro-3d-model";
-import { createStcpBusInstances, type StcpBusTransform } from "@/lib/stcp-3d-model";
+import { createStcpBusFactory } from "@/lib/stcp-3d-model";
 import {
   ALL_LINE_IDS,
   type ActiveTrain,
   type FlyToRequest,
   type LineId,
 } from "@/types/metro";
-import type {
-  RawLiveStcpVehicle,
-  StcpDataSource,
-  StcpVehicle,
-  TransitMode,
+import {
+  STCP_GROUPS,
+  type RawLiveStcpVehicle,
+  type StcpDataSource,
+  type StcpGroupId,
+  type StcpVehicle,
+  type TransitMode,
 } from "@/types/stcp";
 
 interface MetroMapProps {
@@ -63,7 +65,11 @@ interface MetroMapProps {
   onSelectStcpStop: (stopId: string) => void;
   onClearSelection: () => void;
   onTick: (simSec: number, trains: ActiveTrain[]) => void;
-  onStcpTick: (simSec: number, vehicles: StcpVehicle[], effectiveSource: StcpDataSource) => void;
+  onStcpTick: (
+    simSec: number,
+    vehicles: StcpVehicle[],
+    effectiveSource: StcpDataSource
+  ) => void;
 }
 
 const OPENFREEMAP_LIGHT_STYLE = "https://tiles.openfreemap.org/styles/positron";
@@ -153,7 +159,11 @@ function createTrainBadgeImage(
   return ctx.getImageData(0, 0, size, size);
 }
 
-function createStcpBadgeImage(lineId: string, color: string): ImageData {
+function createStcpBadgeImage(
+  lineId: string,
+  color: string,
+  textColor: string
+): ImageData {
   const width = 76;
   const height = 44;
   const canvas = document.createElement("canvas");
@@ -161,7 +171,7 @@ function createStcpBadgeImage(lineId: string, color: string): ImageData {
   canvas.height = height;
   const ctx = canvas.getContext("2d")!;
 
-  const rx = 18;
+  const rx = 17;
   const bx = 6;
   const by = 5;
   const bw = width - 12;
@@ -196,7 +206,7 @@ function createStcpBadgeImage(lineId: string, color: string): ImageData {
   pill(bx + 3, by + 3, bw - 6, bh - 6, rx - 3);
   ctx.fill();
 
-  ctx.fillStyle = "#FFFFFF";
+  ctx.fillStyle = textColor;
   ctx.font = "800 18px system-ui, -apple-system, BlinkMacSystemFont, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -289,7 +299,7 @@ function buildStcpVehiclesGeoJson(
       properties: {
         vehicleId: v.id,
         lineId: v.lineId,
-        color: stcpLineMap.get(v.lineId)?.color ?? "#0284c7",
+        color: stcpLineMap.get(v.lineId)?.color ?? "#0072CE",
         badgeIcon: `stcp-badge-${v.lineId}`,
       },
       geometry: { type: "Point", coordinates: [v.lng, v.lat] },
@@ -408,8 +418,10 @@ export default function MetroMap({
     onClearSelectionRef.current = onClearSelection;
   }, [onClearSelection]);
 
-  // Helper to compute current STCP vehicles (live GPS with fallback to schedule simulation)
-  const computeCurrentStcp = (sec: number): {
+  const computeCurrentStcp = (
+    sec: number,
+    nowWallMs: number
+  ): {
     vehicles: StcpVehicle[];
     effectiveSource: StcpDataSource;
   } => {
@@ -419,12 +431,12 @@ export default function MetroMap({
     ) {
       const mapped = mapLiveStcpVehicles(
         liveStcpVehiclesRef.current,
-        visibleStcpLinesRef.current
+        visibleStcpLinesRef.current,
+        nowWallMs
       );
       if (mapped.length > 0) {
         return { vehicles: mapped, effectiveSource: "live_gps" };
       }
-      // If user selected lines that currently have no live GPS ping, fall back to schedule sim
       return {
         vehicles: computeSimulatedStcpVehicles(sec, visibleStcpLinesRef.current),
         effectiveSource: "schedule_sim",
@@ -436,7 +448,7 @@ export default function MetroMap({
     };
   };
 
-  // Initialize MapLibre + Three.js CustomLayer (Metro 3D + STCP InstancedMesh)
+  // Initialize MapLibre + pooled Three.js CustomLayer (Metro + STCP)
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
@@ -486,16 +498,23 @@ export default function MetroMap({
       let renderer: THREE.WebGLRenderer | null = null;
       let trainFactory: ReturnType<typeof createMetroTrainFactory> | null =
         null;
-      let stcpBuses: ReturnType<typeof createStcpBusInstances> | null = null;
+      let busFactory: ReturnType<typeof createStcpBusFactory> | null = null;
       let metroGroup: THREE.Group | null = null;
+      let stcpGroup: THREE.Group | null = null;
+
       const projMatrix = new THREE.Matrix4();
-      const meshPools = new Map<LineId, THREE.Group[]>();
-      const usedCounts = new Map<LineId, number>();
-      const busTransforms: StcpBusTransform[] = [];
+      const trainPools = new Map<LineId, THREE.Group[]>();
+      const trainUsed = new Map<LineId, number>();
+      const busPools = new Map<StcpGroupId, THREE.Group[]>();
+      const busUsed = new Map<StcpGroupId, number>();
 
       for (const id of ALL_LINE_IDS) {
-        meshPools.set(id, []);
-        usedCounts.set(id, 0);
+        trainPools.set(id, []);
+        trainUsed.set(id, 0);
+      }
+      for (const g of STCP_GROUPS) {
+        busPools.set(g.id, []);
+        busUsed.set(g.id, 0);
       }
 
       return {
@@ -506,12 +525,15 @@ export default function MetroMap({
         onAdd(m, gl) {
           camera = new THREE.Camera();
           scene = new THREE.Scene();
+
           metroGroup = new THREE.Group();
           scene.add(metroGroup);
 
+          stcpGroup = new THREE.Group();
+          scene.add(stcpGroup);
+
           trainFactory = createMetroTrainFactory();
-          stcpBuses = createStcpBusInstances();
-          scene.add(stcpBuses.group);
+          busFactory = createStcpBusFactory();
 
           const ambient = new THREE.AmbientLight(0xffffff, 1.05);
           scene.add(ambient);
@@ -533,7 +555,15 @@ export default function MetroMap({
         },
 
         render(_gl, args: CustomRenderMethodInput) {
-          if (!renderer || !scene || !camera || !trainFactory || !stcpBuses || !metroGroup) {
+          if (
+            !renderer ||
+            !scene ||
+            !camera ||
+            !trainFactory ||
+            !busFactory ||
+            !metroGroup ||
+            !stcpGroup
+          ) {
             return;
           }
 
@@ -544,13 +574,12 @@ export default function MetroMap({
           camera.projectionMatrix.copy(projMatrix).multiply(originMatrix);
 
           const zoom = map.getZoom();
-          const currentMode = modeRef.current;
 
-          if (currentMode === "metro") {
+          if (modeRef.current === "metro") {
             metroGroup.visible = true;
-            stcpBuses.setVisible(false);
+            stcpGroup.visible = false;
 
-            for (const id of ALL_LINE_IDS) usedCounts.set(id, 0);
+            for (const id of ALL_LINE_IDS) trainUsed.set(id, 0);
 
             const visualScale = Math.max(
               2.3,
@@ -560,11 +589,11 @@ export default function MetroMap({
             const trains = activeTrainsRef.current;
             for (let i = 0; i < trains.length; i++) {
               const tr = trains[i];
-              const pool = meshPools.get(tr.lineId);
+              const pool = trainPools.get(tr.lineId);
               if (!pool) continue;
 
-              const idx = usedCounts.get(tr.lineId) ?? 0;
-              usedCounts.set(tr.lineId, idx + 1);
+              const idx = trainUsed.get(tr.lineId) ?? 0;
+              trainUsed.set(tr.lineId, idx + 1);
 
               let mesh = pool[idx];
               if (!mesh) {
@@ -589,8 +618,8 @@ export default function MetroMap({
             }
 
             for (const id of ALL_LINE_IDS) {
-              const pool = meshPools.get(id);
-              const used = usedCounts.get(id) ?? 0;
+              const pool = trainPools.get(id);
+              const used = trainUsed.get(id) ?? 0;
               if (!pool) continue;
               for (let j = used; j < pool.length; j++) {
                 pool[j].visible = false;
@@ -598,29 +627,54 @@ export default function MetroMap({
             }
           } else {
             metroGroup.visible = false;
-            stcpBuses.setVisible(true);
+            stcpGroup.visible = true;
+
+            for (const g of STCP_GROUPS) busUsed.set(g.id, 0);
 
             const busScale = Math.max(
               2.6,
-              Math.min(7.2, Math.pow(2, (15.4 - zoom) * 0.45) * 1.6)
+              Math.min(6.8, Math.pow(2, (15.5 - zoom) * 0.45) * 1.5)
             );
 
             const buses = activeStcpRef.current;
-            busTransforms.length = 0;
             for (let i = 0; i < buses.length; i++) {
               const b = buses[i];
+              const pool = busPools.get(b.groupId);
+              if (!pool) continue;
+
+              const idx = busUsed.get(b.groupId) ?? 0;
+              busUsed.set(b.groupId, idx + 1);
+
+              let mesh = pool[idx];
+              if (!mesh) {
+                const color = stcpLineMap.get(b.lineId)?.color ?? "#0072CE";
+                mesh = busFactory.createBusMesh(b.groupId, color);
+                pool.push(mesh);
+                stcpGroup.add(mesh);
+              }
+
               const mc = maplibregl.MercatorCoordinate.fromLngLat(
                 [b.lng, b.lat],
                 0
               );
-              busTransforms.push({
-                x: (mc.x - origin.x) / meterScale,
-                z: (mc.y - origin.y) / meterScale,
-                bearingDeg: b.bearing,
-                scale: busScale,
-              });
+              mesh.position.set(
+                (mc.x - origin.x) / meterScale,
+                0,
+                (mc.y - origin.y) / meterScale
+              );
+              mesh.rotation.y = -(b.bearing * Math.PI) / 180;
+              mesh.scale.setScalar(busScale);
+              mesh.visible = true;
             }
-            stcpBuses.updateInstances(busTransforms);
+
+            for (const g of STCP_GROUPS) {
+              const pool = busPools.get(g.id);
+              const used = busUsed.get(g.id) ?? 0;
+              if (!pool) continue;
+              for (let j = used; j < pool.length; j++) {
+                pool[j].visible = false;
+              }
+            }
           }
 
           renderer.resetState();
@@ -633,9 +687,9 @@ export default function MetroMap({
             trainFactory.dispose();
             trainFactory = null;
           }
-          if (stcpBuses) {
-            stcpBuses.dispose();
-            stcpBuses = null;
+          if (busFactory) {
+            busFactory.dispose();
+            busFactory = null;
           }
           if (renderer) {
             renderer.dispose();
@@ -644,7 +698,9 @@ export default function MetroMap({
           scene = null;
           camera = null;
           metroGroup = null;
-          for (const id of ALL_LINE_IDS) meshPools.set(id, []);
+          stcpGroup = null;
+          for (const id of ALL_LINE_IDS) trainPools.set(id, []);
+          for (const g of STCP_GROUPS) busPools.set(g.id, []);
         },
       };
     };
@@ -720,8 +776,8 @@ export default function MetroMap({
         setFloatingLabel({
           id: v.id,
           badgeText: v.lineId,
-          badgeBg: line?.color ?? "#0284c7",
-          badgeColor: "#FFFFFF",
+          badgeBg: line?.color ?? "#0072CE",
+          badgeColor: line?.textColor ?? "#FFFFFF",
           stationName:
             v.status === "stopped" ? v.fromStopName : v.toStopName,
           subtitle:
@@ -737,6 +793,7 @@ export default function MetroMap({
 
     const animate = (nowMs: number) => {
       simSecRef.current = getLocalDaySeconds();
+      const nowWallMs = Date.now();
 
       if (modeRef.current === "metro") {
         const activeTrains = computeActiveTrains(
@@ -760,7 +817,8 @@ export default function MetroMap({
         }
       } else {
         const { vehicles, effectiveSource } = computeCurrentStcp(
-          simSecRef.current
+          simSecRef.current,
+          nowWallMs
         );
         activeStcpRef.current = vehicles;
 
@@ -819,13 +877,15 @@ export default function MetroMap({
         }
       }
 
-      // Register STCP blue pill badges
+      // Register STCP group-colored pill badges for all 72 lines
       for (const line of stcpLines) {
         const badgeId = `stcp-badge-${line.id}`;
         if (!map.hasImage(badgeId)) {
-          map.addImage(badgeId, createStcpBadgeImage(line.id, line.color), {
-            pixelRatio: 2,
-          });
+          map.addImage(
+            badgeId,
+            createStcpBadgeImage(line.id, line.color, line.textColor),
+            { pixelRatio: 2 }
+          );
         }
       }
 
@@ -1089,7 +1149,7 @@ export default function MetroMap({
               16,
               8.0,
             ],
-            "line-opacity": 0.45,
+            "line-opacity": 0.42,
           },
         });
       }
@@ -1153,10 +1213,10 @@ export default function MetroMap({
           layout: { visibility: stcpVis },
           paint: {
             "circle-radius": 13,
-            "circle-color": "#0284c7",
+            "circle-color": "#0072CE",
             "circle-opacity": 0.25,
             "circle-stroke-width": 2.5,
-            "circle-stroke-color": "#0369a1",
+            "circle-stroke-color": "#0072CE",
           },
         });
       }
@@ -1178,7 +1238,7 @@ export default function MetroMap({
               5.0,
             ],
             "circle-color": "#ffffff",
-            "circle-stroke-color": "#0284c7",
+            "circle-stroke-color": "#334155",
             "circle-stroke-width": 2,
           },
         });
@@ -1222,7 +1282,7 @@ export default function MetroMap({
       );
       activeTrainsRef.current = initialTrains;
 
-      const initStcp = computeCurrentStcp(simSecRef.current);
+      const initStcp = computeCurrentStcp(simSecRef.current, Date.now());
       activeStcpRef.current = initStcp.vehicles;
 
       if (!map.getSource("metro-trains")) {
@@ -1357,7 +1417,7 @@ export default function MetroMap({
         });
       }
 
-      // Shared Three.js layer (Metro 3D + STCP InstancedMesh) below badges
+      // Shared Three.js layer (pooled THREE.Group for both Metro & STCP) below badges
       if (!map.getLayer("transit-3d-models")) {
         map.addLayer(createThreeTransitLayer(), "metro-trains-badge");
       }
@@ -1511,7 +1571,7 @@ export default function MetroMap({
     };
   }, []);
 
-  // Switch layer visibility cleanly on mode toggle (Metro <-> STCP)
+  // Switch layer visibility cleanly on mode toggle
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loadedRef.current) return;
@@ -1587,7 +1647,8 @@ export default function MetroMap({
         ? (() => {
             const mapped = mapLiveStcpVehicles(
               liveStcpVehicles,
-              visibleStcpLines
+              visibleStcpLines,
+              Date.now()
             );
             return mapped.length > 0
               ? { vehicles: mapped, effectiveSource: "live_gps" as StcpDataSource }

@@ -66,14 +66,14 @@ export default function BottomBar({
             {mode === "metro" ? (
               <>
                 <span className="hidden xl:inline">
-                  Simulação em tempo real · Metro do Porto
+                  Transportes do Porto · Metro em tempo real
                 </span>
                 <span className="xl:hidden">Tempo real</span>
               </>
             ) : isStcpLive ? (
-              "Ao vivo (GPS)"
+              "Ao vivo (GPS) · STCP"
             ) : (
-              "Simulação por horário"
+              "Simulação por horário · STCP"
             )}
           </span>
         </div>
