@@ -66,6 +66,13 @@ export interface FlyToRequest {
   lng: number;
   lat: number;
   zoom?: number;
+  pitch?: number;
+  bearing?: number;
   offsetForSheet?: boolean;
+  nonce: number;
+}
+
+export interface FitBoundsRequest {
+  bounds: [[number, number], [number, number]];
   nonce: number;
 }

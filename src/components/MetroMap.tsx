@@ -35,6 +35,7 @@ import { createStcpBusFactory } from "@/lib/stcp-3d-model";
 import {
   ALL_LINE_IDS,
   type ActiveTrain,
+  type FitBoundsRequest,
   type FlyToRequest,
   type LineId,
 } from "@/types/metro";
@@ -58,12 +59,15 @@ interface MetroMapProps {
   selectedTrainId: string | null;
   selectedStcpVehicleId: string | null;
   selectedStcpStopId: string | null;
+  followingVehicleId: string | null;
   is3D: boolean;
   flyToRequest: FlyToRequest | null;
+  fitBoundsRequest: FitBoundsRequest | null;
   onSelectStation: (stationId: string) => void;
   onSelectTrain: (trainId: string) => void;
   onSelectStcpVehicle: (vehicleId: string) => void;
   onSelectStcpStop: (stopId: string) => void;
+  onStopFollowing: () => void;
   onClearSelection: () => void;
   onTick: (simSec: number, trains: ActiveTrain[]) => void;
   onStcpTick: (
@@ -344,12 +348,15 @@ export default function MetroMap({
   selectedTrainId,
   selectedStcpVehicleId,
   selectedStcpStopId,
+  followingVehicleId,
   is3D,
   flyToRequest,
+  fitBoundsRequest,
   onSelectStation,
   onSelectTrain,
   onSelectStcpVehicle,
   onSelectStcpStop,
+  onStopFollowing,
   onClearSelection,
   onTick,
   onStcpTick,
@@ -368,6 +375,9 @@ export default function MetroMap({
   const selectedStationRef = useRef(selectedStationId);
   const selectedTrainRef = useRef(selectedTrainId);
   const selectedStcpVehicleRef = useRef(selectedStcpVehicleId);
+  const followingVehicleIdRef = useRef(followingVehicleId);
+  const followReadyAtRef = useRef<number>(0);
+  const lastFollowEaseMsRef = useRef<number>(0);
   const hoveredVehicleRef = useRef<string | null>(null);
   const simSecRef = useRef<number>(0);
   const activeTrainsRef = useRef<ActiveTrain[]>([]);
@@ -379,6 +389,7 @@ export default function MetroMap({
   const onSelectTrainRef = useRef(onSelectTrain);
   const onSelectStcpVehicleRef = useRef(onSelectStcpVehicle);
   const onSelectStcpStopRef = useRef(onSelectStcpStop);
+  const onStopFollowingRef = useRef(onStopFollowing);
   const onClearSelectionRef = useRef(onClearSelection);
 
   const [hoveredStopName, setHoveredStopName] = useState<{
@@ -415,6 +426,15 @@ export default function MetroMap({
   useEffect(() => {
     selectedStcpVehicleRef.current = selectedStcpVehicleId;
   }, [selectedStcpVehicleId]);
+  useEffect(() => {
+    if (followingVehicleId && followingVehicleId !== followingVehicleIdRef.current) {
+      followReadyAtRef.current = performance.now() + 950;
+    }
+    followingVehicleIdRef.current = followingVehicleId;
+  }, [followingVehicleId]);
+  useEffect(() => {
+    onStopFollowingRef.current = onStopFollowing;
+  }, [onStopFollowing]);
   useEffect(() => {
     onTickRef.current = onTick;
   }, [onTick]);
@@ -486,7 +506,7 @@ export default function MetroMap({
       pitch: 56,
       bearing: -15,
       minZoom: 10.5,
-      maxZoom: 16.5,
+      maxZoom: 17.8,
       maxBounds: PORTO_MAX_BOUNDS,
       pitchWithRotate: true,
       dragRotate: true,
@@ -605,8 +625,8 @@ export default function MetroMap({
             for (const id of ALL_LINE_IDS) trainUsed.set(id, 0);
 
             const visualScale = Math.max(
-              2.3,
-              Math.min(6.2, Math.pow(2, (15.6 - zoom) * 0.45) * 1.35)
+              3.2,
+              Math.min(8.4, Math.pow(2, (15.6 - zoom) * 0.45) * 1.85)
             );
 
             const trains = activeTrainsRef.current;
@@ -655,8 +675,8 @@ export default function MetroMap({
             for (const g of STCP_GROUPS) busUsed.set(g.id, 0);
 
             const busScale = Math.max(
-              2.6,
-              Math.min(6.8, Math.pow(2, (15.5 - zoom) * 0.45) * 1.5)
+              3.6,
+              Math.min(9.2, Math.pow(2, (15.5 - zoom) * 0.45) * 2.1)
             );
 
             const buses = activeStcpRef.current;
@@ -857,6 +877,32 @@ export default function MetroMap({
           lastReactTickMs = nowMs;
           onStcpTickRef.current(simSecRef.current, vehicles, effectiveSource);
           updateFloatingLabel();
+        }
+      }
+
+      // Smooth 3D Follow Mode camera tracking
+      const followId = followingVehicleIdRef.current;
+      if (
+        loadedRef.current &&
+        followId &&
+        nowMs >= followReadyAtRef.current &&
+        nowMs - lastFollowEaseMsRef.current >= 240
+      ) {
+        const target =
+          modeRef.current === "metro"
+            ? activeTrainsRef.current.find((t) => t.tripId === followId)
+            : activeStcpRef.current.find((b) => b.id === followId);
+        if (target) {
+          lastFollowEaseMsRef.current = nowMs;
+          const isMobile = window.innerWidth < 768;
+          map.easeTo({
+            center: [target.lng, target.lat],
+            padding: isMobile
+              ? { bottom: 260, top: 80, left: 20, right: 20 }
+              : { bottom: 0, top: 0, left: 0, right: 0 },
+            duration: 250,
+            easing: (t) => t,
+          });
         }
       }
 
@@ -1322,7 +1368,7 @@ export default function MetroMap({
           source: "metro-trains",
           layout: { visibility: metroVis },
           paint: {
-            "circle-radius": 24,
+            "circle-radius": 28,
             "circle-color": "#000000",
             "circle-opacity": 0.01,
           },
@@ -1359,13 +1405,13 @@ export default function MetroMap({
               ["linear"],
               ["zoom"],
               10,
-              0.64,
-              13,
               0.78,
+              13,
+              0.94,
               16,
-              0.92,
+              1.12,
             ],
-            "icon-offset": [0, -24],
+            "icon-offset": [0, -28],
             "icon-rotation-alignment": "viewport",
             "icon-pitch-alignment": "viewport",
             "icon-allow-overlap": true,
@@ -1388,7 +1434,7 @@ export default function MetroMap({
           source: "stcp-vehicles",
           layout: { visibility: stcpVis },
           paint: {
-            "circle-radius": 24,
+            "circle-radius": 28,
             "circle-color": "#000000",
             "circle-opacity": 0.01,
           },
@@ -1425,13 +1471,13 @@ export default function MetroMap({
               ["linear"],
               ["zoom"],
               10,
-              0.56,
-              13,
               0.68,
+              13,
+              0.84,
               16,
-              0.8,
+              0.98,
             ],
-            "icon-offset": [0, -24],
+            "icon-offset": [0, -28],
             "icon-rotation-alignment": "viewport",
             "icon-pitch-alignment": "viewport",
             "icon-allow-overlap": true,
@@ -1569,6 +1615,12 @@ export default function MetroMap({
 
     const handleCameraMove = () => updateFloatingLabel();
 
+    const handleUserInteract = (e: { originalEvent?: unknown }) => {
+      if (e.originalEvent && followingVehicleIdRef.current) {
+        onStopFollowingRef.current();
+      }
+    };
+
     const canvas = map.getCanvas();
     map.on("style.load", handleStyleLoad);
     map.on("load", handleStyleLoad);
@@ -1576,6 +1628,8 @@ export default function MetroMap({
     map.on("click", handleClick);
     map.on("mousemove", handleMouseMove);
     map.on("move", handleCameraMove);
+    map.on("dragstart", handleUserInteract);
+    map.on("rotatestart", handleUserInteract);
     canvas.addEventListener("mouseleave", handleMouseLeave);
 
     return () => {
@@ -1588,6 +1642,8 @@ export default function MetroMap({
       map.off("click", handleClick);
       map.off("mousemove", handleMouseMove);
       map.off("move", handleCameraMove);
+      map.off("dragstart", handleUserInteract);
+      map.off("rotatestart", handleUserInteract);
       canvas.removeEventListener("mouseleave", handleMouseLeave);
       map.remove();
       mapRef.current = null;
@@ -1761,17 +1817,35 @@ export default function MetroMap({
       isMobile && flyToRequest.offsetForSheet
         ? { bottom: 260, top: 80, left: 20, right: 20 }
         : { bottom: 0, top: 0, left: 0, right: 0 };
+    followReadyAtRef.current = performance.now() + 950;
     map.flyTo({
       center: [flyToRequest.lng, flyToRequest.lat],
       zoom: flyToRequest.zoom ?? Math.max(map.getZoom(), 14.2),
-      pitch: is3D ? 56 : 0,
-      bearing: is3D ? -15 : 0,
+      pitch: flyToRequest.pitch ?? (is3D ? 56 : 0),
+      bearing: flyToRequest.bearing ?? (is3D ? -15 : 0),
       padding,
       speed: 1.35,
       curve: 1.25,
       essential: true,
     });
   }, [flyToRequest, is3D]);
+
+  // Handle fitBounds requests for full line framing
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !fitBoundsRequest) return;
+    const isMobile =
+      typeof window !== "undefined" && window.innerWidth < 768;
+    map.fitBounds(fitBoundsRequest.bounds, {
+      padding: isMobile
+        ? { top: 110, bottom: 260, left: 32, right: 32 }
+        : { top: 70, bottom: 90, left: 390, right: 60 },
+      pitch: is3D ? 50 : 0,
+      bearing: is3D ? -15 : 0,
+      duration: 850,
+      maxZoom: 14.8,
+    });
+  }, [fitBoundsRequest, is3D]);
 
   return (
     <div className="relative h-full w-full">

@@ -467,3 +467,73 @@ export function formatEta(sec: number): string {
   if (m >= 10) return `${m} min`;
   return s >= 15 ? `${m}m ${s}s` : `${m} min`;
 }
+
+export function getLineBounds(
+  lineId: LineId
+): [[number, number], [number, number]] | null {
+  const line = lineMap.get(lineId);
+  if (!line || line.shape.length === 0) return null;
+  let minLng = Infinity;
+  let minLat = Infinity;
+  let maxLng = -Infinity;
+  let maxLat = -Infinity;
+  for (const [lng, lat] of line.shape) {
+    if (lng < minLng) minLng = lng;
+    if (lng > maxLng) maxLng = lng;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+  }
+  return [
+    [minLng, minLat],
+    [maxLng, maxLat],
+  ];
+}
+
+export function getLineStationsForDirection(
+  lineId: LineId,
+  direction: 0 | 1
+): Station[] {
+  const line = lineMap.get(lineId);
+  if (!line) return [];
+  const ids = direction === 1 ? [...line.stationIds].reverse() : line.stationIds;
+  return ids.map((id) => stationMap.get(id)).filter((s): s is Station => Boolean(s));
+}
+
+export function getTrainUpcomingStops(
+  train: ActiveTrain
+): { stationId: string; stationName: string; etaSec: number }[] {
+  const pattern = precomputedPatterns.find(
+    (p) => p.lineId === train.lineId && p.direction === train.direction
+  );
+  if (!pattern) return [];
+
+  const toIdx = pattern.stationIndexMap.get(train.toStationId);
+  if (toIdx === undefined) return [];
+
+  const results: { stationId: string; stationName: string; etaSec: number }[] =
+    [];
+  const baseArrOffset = pattern.arrivalOffsetsSec[toIdx] ?? 0;
+
+  for (let i = toIdx; i < pattern.stationIds.length; i++) {
+    const sid = pattern.stationIds[i];
+    const st = stationMap.get(sid);
+    if (!st) continue;
+    const deltaSec = Math.max(
+      0,
+      (pattern.arrivalOffsetsSec[i] ?? baseArrOffset) - baseArrOffset
+    );
+    const etaSec =
+      i === toIdx
+        ? train.status === "stopped"
+          ? 0
+          : train.etaNextSec
+        : (train.status === "stopped" ? 0 : train.etaNextSec) + deltaSec;
+    results.push({
+      stationId: st.id,
+      stationName: st.name,
+      etaSec: Math.round(etaSec),
+    });
+  }
+
+  return results;
+}

@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { Loader2 } from "lucide-react";
 import Image from "next/image";
 import {
+  getLineBounds,
   getLocalDaySeconds,
   getUpcomingDepartures,
   lineMap,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/metro-engine";
 import {
   allStcpStops,
+  getStcpLineBounds,
   haversineMeters,
   stcpLineMap,
   stcpLines,
@@ -27,6 +29,7 @@ import ServiceAlertBanner from "@/components/ServiceAlertBanner";
 import {
   ALL_LINE_IDS,
   type ActiveTrain,
+  type FitBoundsRequest,
   type FlyToRequest,
   type LineId,
   type Station,
@@ -96,6 +99,12 @@ export default function MetroApp() {
   const [selectedStcpLineId, setSelectedStcpLineId] = useState<string | null>(
     null
   );
+  const [focusedMetroLineId, setFocusedMetroLineId] = useState<LineId | null>(
+    null
+  );
+  const [followingVehicleId, setFollowingVehicleId] = useState<string | null>(
+    null
+  );
 
   const [locating, setLocating] = useState(false);
   const [nearbyCandidates, setNearbyCandidates] = useState<NearbyCandidate[]>(
@@ -111,19 +120,40 @@ export default function MetroApp() {
     []
   );
   const [flyToRequest, setFlyToRequest] = useState<FlyToRequest | null>(null);
+  const [fitBoundsRequest, setFitBoundsRequest] =
+    useState<FitBoundsRequest | null>(null);
   const flyNonceRef = useRef(0);
+  const fitNonceRef = useRef(0);
   const urlHydratedRef = useRef(false);
 
   const triggerFlyTo = useCallback(
-    (lng: number, lat: number, zoom?: number, offsetForSheet = false) => {
+    (
+      lng: number,
+      lat: number,
+      zoom?: number,
+      offsetForSheet = false,
+      pitch?: number,
+      bearing?: number
+    ) => {
       flyNonceRef.current += 1;
       setFlyToRequest({
         lng,
         lat,
         zoom,
         offsetForSheet,
+        pitch,
+        bearing,
         nonce: flyNonceRef.current,
       });
+    },
+    []
+  );
+
+  const triggerFitBounds = useCallback(
+    (bounds: [[number, number], [number, number]] | null) => {
+      if (!bounds) return;
+      fitNonceRef.current += 1;
+      setFitBoundsRequest({ bounds, nonce: fitNonceRef.current });
     },
     []
   );
@@ -173,10 +203,7 @@ export default function MetroApp() {
             if (line) {
               setSelectedStcpLineId(line.id);
               setVisibleStcpLines(new Set([line.id]));
-              if (line.stops.length > 0) {
-                const mid = line.stops[Math.floor(line.stops.length / 2)];
-                triggerFlyTo(mid.lng, mid.lat, 12.9, true);
-              }
+              triggerFitBounds(getStcpLineBounds(line.id));
             }
           }
         } else if (modeParam === "metro" || stationParam || lineParam) {
@@ -203,12 +230,9 @@ export default function MetroApp() {
           } else if (lineParam) {
             const upper = lineParam.toUpperCase() as LineId;
             if (ALL_LINE_IDS.includes(upper)) {
+              setFocusedMetroLineId(upper);
               setVisibleLines(new Set([upper]));
-              const line = lineMap.get(upper);
-              if (line && line.shape.length > 0) {
-                const mid = line.shape[Math.floor(line.shape.length / 2)];
-                triggerFlyTo(mid[0], mid[1], 12.6, false);
-              }
+              triggerFitBounds(getLineBounds(upper));
             }
           }
         }
@@ -218,7 +242,7 @@ export default function MetroApp() {
       urlHydratedRef.current = true;
     });
     return () => cancelAnimationFrame(id);
-  }, [triggerFlyTo]);
+  }, [triggerFlyTo, triggerFitBounds]);
 
   const favoriteIds = useMemo(
     () => new Set(favorites.filter((f) => f.mode === mode).map((f) => f.id)),
@@ -309,7 +333,11 @@ export default function MetroApp() {
     setSelectedTrainId(null);
     setSelectedStcpVehicleId(null);
     setSelectedStcpStopId(null);
-    setSelectedStcpLineId(null);
+    setFollowingVehicleId(null);
+  }, []);
+
+  const handleStopFollowing = useCallback(() => {
+    setFollowingVehicleId(null);
   }, []);
 
   const handleTick = useCallback((simSec: number, trains: ActiveTrain[]) => {
@@ -331,25 +359,45 @@ export default function MetroApp() {
     (nextMode: TransitMode) => {
       setMode(nextMode);
       clearAllSelections();
+      setFocusedMetroLineId(null);
+      setSelectedStcpLineId(null);
       setNearbyCandidates([]);
     },
     [clearAllSelections]
   );
 
-  const handleToggleLine = useCallback((lineId: LineId) => {
-    setVisibleLines((prev) => {
-      const next = new Set(prev);
-      if (next.has(lineId)) {
-        if (next.size === 1) return new Set(ALL_LINE_IDS);
-        next.delete(lineId);
-      } else {
-        next.add(lineId);
-      }
-      return next;
-    });
+  const handleFocusMetroLine = useCallback(
+    (lineId: LineId) => {
+      setSelectedStationId(null);
+      setSelectedTrainId(null);
+      setSelectedStcpVehicleId(null);
+      setSelectedStcpStopId(null);
+      setSelectedStcpLineId(null);
+      setFollowingVehicleId(null);
+      setFocusedMetroLineId(lineId);
+      setVisibleLines(new Set([lineId]));
+      triggerFitBounds(getLineBounds(lineId));
+    },
+    [triggerFitBounds]
+  );
+
+  const handleClearFocusedMetroLine = useCallback(() => {
+    setFocusedMetroLineId(null);
+    setSelectedTrainId(null);
+    setFollowingVehicleId(null);
+    setVisibleLines(new Set(ALL_LINE_IDS));
   }, []);
 
+  const handleFitMetroLine = useCallback(
+    (lineId: LineId) => {
+      setFollowingVehicleId(null);
+      triggerFitBounds(getLineBounds(lineId));
+    },
+    [triggerFitBounds]
+  );
+
   const handleResetLines = useCallback(() => {
+    setFocusedMetroLineId(null);
     setVisibleLines(new Set(ALL_LINE_IDS));
   }, []);
 
@@ -361,6 +409,7 @@ export default function MetroApp() {
       setSelectedStcpVehicleId(null);
       setSelectedStcpStopId(null);
       setSelectedStcpLineId(null);
+      setFollowingVehicleId(null);
       setVisibleStcpLines((prev) => {
         const allSelected =
           prev.size === group.lineIds.length &&
@@ -374,27 +423,40 @@ export default function MetroApp() {
     []
   );
 
-  // Focusing an individual STCP line highlights it AND opens its ordered stops list
+  // Focusing an individual STCP line opens its vertical thermometer and frames the full route
   const handleFocusStcpLine = useCallback(
     (lineId: string) => {
       setSelectedStationId(null);
       setSelectedTrainId(null);
       setSelectedStcpVehicleId(null);
       setSelectedStcpStopId(null);
+      setFocusedMetroLineId(null);
+      setFollowingVehicleId(null);
       setSelectedStcpLineId(lineId);
       setVisibleStcpLines(new Set([lineId]));
-
-      const line = stcpLineMap.get(lineId);
-      if (line && line.stops.length > 0) {
-        const mid = line.stops[Math.floor(line.stops.length / 2)];
-        triggerFlyTo(mid.lng, mid.lat, 12.9, true);
-      }
+      triggerFitBounds(getStcpLineBounds(lineId));
     },
-    [triggerFlyTo]
+    [triggerFitBounds]
+  );
+
+  const handleClearFocusedStcpLine = useCallback(() => {
+    setSelectedStcpLineId(null);
+    setSelectedStcpVehicleId(null);
+    setFollowingVehicleId(null);
+    setVisibleStcpLines(new Set(DEFAULT_ACTIVE_STCP_LINES));
+  }, []);
+
+  const handleFitStcpLine = useCallback(
+    (lineId: string) => {
+      setFollowingVehicleId(null);
+      triggerFitBounds(getStcpLineBounds(lineId));
+    },
+    [triggerFitBounds]
   );
 
   const handleResetStcpLines = useCallback(() => {
     setSelectedStcpLineId(null);
+    setFollowingVehicleId(null);
     setVisibleStcpLines(new Set(DEFAULT_ACTIVE_STCP_LINES));
   }, []);
 
@@ -404,7 +466,7 @@ export default function MetroApp() {
       setSelectedTrainId(null);
       setSelectedStcpVehicleId(null);
       setSelectedStcpStopId(null);
-      setSelectedStcpLineId(null);
+      setFollowingVehicleId(null);
       setSelectedStationId(stationId);
       if (st) {
         setVisibleLines((prev) => {
@@ -431,34 +493,63 @@ export default function MetroApp() {
 
   const handleSelectTrain = useCallback(
     (tripId: string) => {
-      clearAllSelections();
+      setSelectedStationId(null);
+      setSelectedStcpVehicleId(null);
+      setSelectedStcpStopId(null);
       setSelectedTrainId(tripId);
+      setFollowingVehicleId(tripId);
       const tr = activeTrains.find((t) => t.tripId === tripId);
-      if (tr) triggerFlyTo(tr.lng, tr.lat, 14.2, true);
+      if (tr) {
+        setFocusedMetroLineId(tr.lineId);
+        triggerFlyTo(
+          tr.lng,
+          tr.lat,
+          17.1,
+          true,
+          60,
+          (tr.bearing + 25) % 360
+        );
+      }
     },
-    [activeTrains, clearAllSelections, triggerFlyTo]
+    [activeTrains, triggerFlyTo]
   );
 
   const handleSelectStcpVehicle = useCallback(
     (vehicleId: string) => {
-      clearAllSelections();
+      setSelectedStationId(null);
+      setSelectedTrainId(null);
+      setSelectedStcpStopId(null);
       setSelectedStcpVehicleId(vehicleId);
+      setFollowingVehicleId(vehicleId);
       const v = activeStcpVehicles.find((b) => b.id === vehicleId);
-      if (v) triggerFlyTo(v.lng, v.lat, 14.4, true);
+      if (v) {
+        setSelectedStcpLineId(v.lineId);
+        triggerFlyTo(
+          v.lng,
+          v.lat,
+          17.1,
+          true,
+          60,
+          (v.bearing + 25) % 360
+        );
+      }
     },
-    [activeStcpVehicles, clearAllSelections, triggerFlyTo]
+    [activeStcpVehicles, triggerFlyTo]
   );
 
   const handleSelectStcpStop = useCallback(
     (stopId: string) => {
-      clearAllSelections();
+      setSelectedStationId(null);
+      setSelectedTrainId(null);
+      setSelectedStcpVehicleId(null);
+      setFollowingVehicleId(null);
       setSelectedStcpStopId(stopId);
       const stop = stcpStopMap.get(stopId);
       if (stop && typeof window !== "undefined" && window.innerWidth < 768) {
         triggerFlyTo(stop.lng, stop.lat, undefined, true);
       }
     },
-    [clearAllSelections, triggerFlyTo]
+    [triggerFlyTo]
   );
 
   const handlePickStcpStop = useCallback(
@@ -645,11 +736,86 @@ export default function MetroApp() {
       selectedStcpStopId ? stcpStopMap.get(selectedStcpStopId) ?? null : null,
     [selectedStcpStopId]
   );
+  const focusedMetroLine = useMemo(
+    () =>
+      focusedMetroLineId ? lineMap.get(focusedMetroLineId) ?? null : null,
+    [focusedMetroLineId]
+  );
   const selectedStcpLine = useMemo(
     () =>
       selectedStcpLineId ? stcpLineMap.get(selectedStcpLineId) ?? null : null,
     [selectedStcpLineId]
   );
+
+  const handleToggleFollow = useCallback(() => {
+    const activeId = selectedTrainId ?? selectedStcpVehicleId;
+    if (!activeId) return;
+    if (followingVehicleId === activeId) {
+      setFollowingVehicleId(null);
+      return;
+    }
+    setFollowingVehicleId(activeId);
+    if (selectedTrain) {
+      triggerFlyTo(
+        selectedTrain.lng,
+        selectedTrain.lat,
+        17.1,
+        true,
+        60,
+        (selectedTrain.bearing + 25) % 360
+      );
+    } else if (selectedStcpVehicle) {
+      triggerFlyTo(
+        selectedStcpVehicle.lng,
+        selectedStcpVehicle.lat,
+        17.1,
+        true,
+        60,
+        (selectedStcpVehicle.bearing + 25) % 360
+      );
+    }
+  }, [
+    selectedTrainId,
+    selectedStcpVehicleId,
+    followingVehicleId,
+    selectedTrain,
+    selectedStcpVehicle,
+    triggerFlyTo,
+  ]);
+
+  const handleShowFullLine = useCallback(() => {
+    setFollowingVehicleId(null);
+    if (selectedTrain) {
+      const lid = selectedTrain.lineId;
+      setSelectedTrainId(null);
+      setFocusedMetroLineId(lid);
+      setVisibleLines(new Set([lid]));
+      triggerFitBounds(getLineBounds(lid));
+    } else if (selectedStcpVehicle) {
+      const lid = selectedStcpVehicle.lineId;
+      setSelectedStcpVehicleId(null);
+      setSelectedStcpLineId(lid);
+      setVisibleStcpLines(new Set([lid]));
+      triggerFitBounds(getStcpLineBounds(lid));
+    } else if (focusedMetroLineId) {
+      triggerFitBounds(getLineBounds(focusedMetroLineId));
+    } else if (selectedStcpLineId) {
+      triggerFitBounds(getStcpLineBounds(selectedStcpLineId));
+    }
+  }, [
+    selectedTrain,
+    selectedStcpVehicle,
+    focusedMetroLineId,
+    selectedStcpLineId,
+    triggerFitBounds,
+  ]);
+
+  const handleBackFromVehicle = useCallback(() => {
+    setFollowingVehicleId(null);
+    setSelectedTrainId(null);
+    setSelectedStcpVehicleId(null);
+  }, []);
+
   const stcpVehiclesAtStop = useMemo(() => {
     if (!selectedStcpStop) return [];
     return activeStcpVehicles.filter((v) =>
@@ -669,6 +835,7 @@ export default function MetroApp() {
   const isSheetOpen = Boolean(
     selectedStation ||
       selectedTrain ||
+      focusedMetroLine ||
       selectedStcpVehicle ||
       selectedStcpStop ||
       selectedStcpLine
@@ -685,6 +852,9 @@ export default function MetroApp() {
       } else if (selectedTrain) {
         params.set("mode", "metro");
         params.set("line", selectedTrain.lineId);
+      } else if (focusedMetroLineId) {
+        params.set("mode", "metro");
+        params.set("line", focusedMetroLineId);
       } else if (visibleLines.size === 1) {
         params.set("mode", "metro");
         params.set("line", [...visibleLines][0]);
@@ -712,12 +882,55 @@ export default function MetroApp() {
     mode,
     selectedStationId,
     selectedTrain,
+    focusedMetroLineId,
     visibleLines,
     selectedStcpStop,
     selectedStcpLine,
     selectedStcpVehicle,
     visibleStcpLines,
   ]);
+
+  const followedVehicleInfo = useMemo(() => {
+    if (!followingVehicleId) return null;
+    if (selectedTrain && selectedTrain.tripId === followingVehicleId) {
+      const line = lineMap.get(selectedTrain.lineId);
+      return {
+        badge: selectedTrain.lineId,
+        color: line?.color ?? "#0072CE",
+        textColor: line?.textColor ?? "#FFFFFF",
+        headsign: selectedTrain.headsign,
+        pct: Math.round(
+          Math.max(0, Math.min(1, selectedTrain.segmentProgress)) * 100
+        ),
+        statusText:
+          selectedTrain.status === "stopped"
+            ? `Parado: ${selectedTrain.fromStationName}`
+            : `Próx.: ${selectedTrain.toStationName}`,
+        isPill: false,
+      };
+    }
+    if (
+      selectedStcpVehicle &&
+      selectedStcpVehicle.id === followingVehicleId
+    ) {
+      const line = stcpLineMap.get(selectedStcpVehicle.lineId);
+      return {
+        badge: selectedStcpVehicle.lineId,
+        color: line?.color ?? "#0072CE",
+        textColor: line?.textColor ?? "#FFFFFF",
+        headsign: selectedStcpVehicle.headsign,
+        pct: Math.round(
+          Math.max(0, Math.min(1, selectedStcpVehicle.segmentProgress)) * 100
+        ),
+        statusText:
+          selectedStcpVehicle.status === "stopped"
+            ? `Parado: ${selectedStcpVehicle.fromStopName}`
+            : `Próx.: ${selectedStcpVehicle.toStopName}`,
+        isPill: true,
+      };
+    }
+    return null;
+  }, [followingVehicleId, selectedTrain, selectedStcpVehicle]);
 
   return (
     <main className="relative h-[100dvh] w-screen overflow-hidden bg-[#eef2f6] text-slate-900 select-none">
@@ -734,12 +947,15 @@ export default function MetroApp() {
         selectedTrainId={selectedTrainId}
         selectedStcpVehicleId={selectedStcpVehicleId}
         selectedStcpStopId={selectedStcpStopId}
+        followingVehicleId={followingVehicleId}
         is3D={is3D}
         flyToRequest={flyToRequest}
+        fitBoundsRequest={fitBoundsRequest}
         onSelectStation={handleSelectStation}
         onSelectTrain={handleSelectTrain}
         onSelectStcpVehicle={handleSelectStcpVehicle}
         onSelectStcpStop={handleSelectStcpStop}
+        onStopFollowing={handleStopFollowing}
         onClearSelection={clearAllSelections}
         onTick={handleTick}
         onStcpTick={handleStcpTick}
@@ -751,29 +967,126 @@ export default function MetroApp() {
         onPickFavorite={handlePickFavorite}
         onChangeMode={handleChangeMode}
         activeTrainCount={activeTrains.length}
+        activeTrains={activeTrains}
         lineCounts={lineCounts}
         visibleLines={visibleLines}
-        onToggleLine={handleToggleLine}
+        focusedMetroLineId={focusedMetroLineId}
+        onFocusMetroLine={handleFocusMetroLine}
+        onClearFocusedMetroLine={handleClearFocusedMetroLine}
+        onFitMetroLine={handleFitMetroLine}
         onResetLines={handleResetLines}
         onPickStation={handlePickStation}
+        onSelectMetroStationById={(id) => {
+          const st = stationMap.get(id);
+          if (st) handlePickStation(st);
+        }}
+        onSelectMetroTrain={handleSelectTrain}
         activeStcpCount={activeStcpVehicles.length}
+        activeStcpVehicles={activeStcpVehicles}
         stcpLineCounts={stcpLineCounts}
         visibleStcpLines={visibleStcpLines}
+        selectedStcpLineId={selectedStcpLineId}
+        onClearFocusedStcpLine={handleClearFocusedStcpLine}
+        onFitStcpLine={handleFitStcpLine}
         onSelectStcpGroup={handleSelectStcpGroup}
         onFocusStcpLine={handleFocusStcpLine}
         onResetStcpLines={handleResetStcpLines}
         onPickStcpStop={handlePickStcpStop}
+        onPickStcpStopById={handlePickStcpStopById}
+        onSelectStcpVehicle={handleSelectStcpVehicle}
+        selectedTrain={selectedTrain}
+        selectedStcpVehicle={selectedStcpVehicle}
+        isFollowing={Boolean(
+          followingVehicleId &&
+            (followingVehicleId === selectedTrainId ||
+              followingVehicleId === selectedStcpVehicleId)
+        )}
+        onToggleFollow={handleToggleFollow}
+        onShowFullLine={handleShowFullLine}
+        onBackFromVehicle={handleBackFromVehicle}
       />
+
+      {/* Desktop compact floating Follow Card (top-right) */}
+      {followedVehicleInfo && !selectedStation && !selectedStcpStop && (
+        <div className="fixed top-4 right-4 z-30 hidden w-72 flex-col gap-2 rounded-2xl border border-black/8 bg-white/92 p-3 shadow-xl shadow-slate-900/10 backdrop-blur-xl md:flex">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className={`flex shrink-0 items-center justify-center rounded-full font-extrabold shadow-xs ${
+                  followedVehicleInfo.isPill
+                    ? "h-6 px-2 text-[11px]"
+                    : "h-6 w-6 text-xs"
+                }`}
+                style={{
+                  backgroundColor: followedVehicleInfo.color,
+                  color: followedVehicleInfo.textColor,
+                }}
+              >
+                {followedVehicleInfo.badge}
+              </span>
+              <div className="min-w-0 leading-tight">
+                <div className="truncate text-xs font-bold text-slate-900">
+                  para {followedVehicleInfo.headsign}
+                </div>
+                <div className="truncate text-[10.5px] font-medium text-slate-500">
+                  {followedVehicleInfo.statusText}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleStopFollowing}
+              className="shrink-0 rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white transition-colors hover:bg-slate-700"
+            >
+              Parar
+            </button>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+            <div
+              className="h-full rounded-full transition-all duration-300 ease-linear"
+              style={{
+                width: `${followedVehicleInfo.pct}%`,
+                backgroundColor: followedVehicleInfo.color,
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       <DetailPanel
         station={selectedStation}
         departures={upcomingDepartures}
         train={selectedTrain}
+        activeTrains={activeTrains}
+        focusedMetroLine={focusedMetroLine}
         stcpVehicle={selectedStcpVehicle}
+        activeStcpVehicles={activeStcpVehicles}
         stcpStop={selectedStcpStop}
         stcpVehiclesAtStop={stcpVehiclesAtStop}
         stcpLine={selectedStcpLine}
         stcpVehiclesOnLine={stcpVehiclesOnLine}
+        isFollowing={Boolean(
+          followingVehicleId &&
+            (followingVehicleId === selectedTrainId ||
+              followingVehicleId === selectedStcpVehicleId)
+        )}
+        onToggleFollow={handleToggleFollow}
+        onShowFullLine={handleShowFullLine}
+        onBackFromVehicle={handleBackFromVehicle}
+        onClearFocusedLine={
+          mode === "metro"
+            ? handleClearFocusedMetroLine
+            : handleClearFocusedStcpLine
+        }
+        onFitFocusedLine={() => {
+          if (mode === "metro" && focusedMetroLineId) {
+            handleFitMetroLine(focusedMetroLineId);
+          } else if (mode === "stcp" && selectedStcpLineId) {
+            handleFitStcpLine(selectedStcpLineId);
+          }
+        }}
+        onFocusMetroLine={handleFocusMetroLine}
+        onFocusStcpLine={handleFocusStcpLine}
         favoriteIds={favoriteIds}
         onToggleFavorite={handleToggleFavorite}
         onClose={clearAllSelections}

@@ -442,3 +442,87 @@ export function mapLiveStcpVehicles(
 
   return mapped;
 }
+
+export function getStcpLineBounds(
+  lineId: string
+): [[number, number], [number, number]] | null {
+  const line = stcpLineMap.get(lineId);
+  if (!line) return null;
+  const allCoords = line.shapeInbound
+    ? [...line.shape, ...line.shapeInbound]
+    : line.shape;
+  if (allCoords.length === 0) return null;
+
+  let minLng = Infinity;
+  let minLat = Infinity;
+  let maxLng = -Infinity;
+  let maxLat = -Infinity;
+  for (const [lng, lat] of allCoords) {
+    if (lng < minLng) minLng = lng;
+    if (lng > maxLng) maxLng = lng;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+  }
+  return [
+    [minLng, minLat],
+    [maxLng, maxLat],
+  ];
+}
+
+export function getStcpVehicleUpcomingStops(
+  vehicle: StcpVehicle
+): { stopId: string; stopCode: string; stopName: string; etaSec: number }[] {
+  const dir = precomputedDirections.find(
+    (d) => d.lineId === vehicle.lineId && d.direction === vehicle.direction
+  );
+  if (!dir || dir.stops.length === 0) return [];
+
+  let toIdx = dir.stops.findIndex((s) => s.name === vehicle.toStopName);
+  if (toIdx < 0) {
+    // Fallback to nearest stop along direction
+    let bestDist = Infinity;
+    for (let i = 0; i < dir.stops.length; i++) {
+      const d = haversineMeters(
+        vehicle.lng,
+        vehicle.lat,
+        dir.stops[i].lng,
+        dir.stops[i].lat
+      );
+      if (d < bestDist) {
+        bestDist = d;
+        toIdx = i;
+      }
+    }
+  }
+  if (toIdx < 0) return [];
+
+  const baseArrOffset = dir.arrivalOffsetsSec[toIdx] ?? 0;
+  const results: {
+    stopId: string;
+    stopCode: string;
+    stopName: string;
+    etaSec: number;
+  }[] = [];
+
+  for (let i = toIdx; i < dir.stops.length; i++) {
+    const st = dir.stops[i];
+    const deltaSec = Math.max(
+      0,
+      (dir.arrivalOffsetsSec[i] ?? baseArrOffset) - baseArrOffset
+    );
+    const etaSec =
+      i === toIdx
+        ? vehicle.status === "stopped"
+          ? 0
+          : vehicle.etaNextSec
+        : (vehicle.status === "stopped" ? 0 : vehicle.etaNextSec) + deltaSec;
+    results.push({
+      stopId: st.id,
+      stopCode: st.code,
+      stopName: st.name,
+      etaSec: Math.round(etaSec),
+    });
+  }
+
+  return results;
+}

@@ -10,15 +10,18 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { lines, normalizeSearchText, stations } from "@/lib/metro-engine";
-import { allStcpStops, stcpLines } from "@/lib/stcp-engine";
-import type { LineId, MetroLine, Station } from "@/types/metro";
+import { lineMap, lines, normalizeSearchText, stations } from "@/lib/metro-engine";
+import { allStcpStops, stcpLineMap, stcpLines } from "@/lib/stcp-engine";
+import LineThermometer from "@/components/LineThermometer";
+import VehicleDetailView from "@/components/VehicleDetailView";
+import type { ActiveTrain, LineId, MetroLine, Station } from "@/types/metro";
 import {
   DEFAULT_ACTIVE_STCP_LINES,
   STCP_GROUPS,
   type StcpGroupId,
   type StcpLine,
   type StcpStopWithLines,
+  type StcpVehicle,
   type TransitMode,
 } from "@/types/stcp";
 
@@ -35,18 +38,36 @@ interface SidebarProps {
   onPickFavorite: (fav: FavoriteEntry) => void;
   onChangeMode: (mode: TransitMode) => void;
   activeTrainCount: number;
+  activeTrains: ActiveTrain[];
   lineCounts: Record<LineId, number>;
   visibleLines: Set<LineId>;
-  onToggleLine: (lineId: LineId) => void;
+  focusedMetroLineId: LineId | null;
+  onFocusMetroLine: (lineId: LineId) => void;
+  onClearFocusedMetroLine: () => void;
+  onFitMetroLine: (lineId: LineId) => void;
   onResetLines: () => void;
   onPickStation: (station: Station) => void;
+  onSelectMetroStationById: (stationId: string) => void;
+  onSelectMetroTrain: (tripId: string) => void;
   activeStcpCount: number;
+  activeStcpVehicles: StcpVehicle[];
   stcpLineCounts: Record<string, number>;
   visibleStcpLines: Set<string>;
+  selectedStcpLineId: string | null;
+  onClearFocusedStcpLine: () => void;
+  onFitStcpLine: (lineId: string) => void;
   onSelectStcpGroup: (groupId: StcpGroupId, forceActivate?: boolean) => void;
   onFocusStcpLine: (lineId: string) => void;
   onResetStcpLines: () => void;
   onPickStcpStop: (stop: StcpStopWithLines) => void;
+  onPickStcpStopById: (stopId: string) => void;
+  onSelectStcpVehicle: (vehicleId: string) => void;
+  selectedTrain: ActiveTrain | null;
+  selectedStcpVehicle: StcpVehicle | null;
+  isFollowing: boolean;
+  onToggleFollow: () => void;
+  onShowFullLine: () => void;
+  onBackFromVehicle: () => void;
 }
 
 export default function Sidebar({
@@ -55,18 +76,36 @@ export default function Sidebar({
   onPickFavorite,
   onChangeMode,
   activeTrainCount,
+  activeTrains,
   lineCounts,
   visibleLines,
-  onToggleLine,
+  focusedMetroLineId,
+  onFocusMetroLine,
+  onClearFocusedMetroLine,
+  onFitMetroLine,
   onResetLines,
   onPickStation,
+  onSelectMetroStationById,
+  onSelectMetroTrain,
   activeStcpCount,
+  activeStcpVehicles,
   stcpLineCounts,
   visibleStcpLines,
+  selectedStcpLineId,
+  onClearFocusedStcpLine,
+  onFitStcpLine,
   onSelectStcpGroup,
   onFocusStcpLine,
   onResetStcpLines,
   onPickStcpStop,
+  onPickStcpStopById,
+  onSelectStcpVehicle,
+  selectedTrain,
+  selectedStcpVehicle,
+  isFollowing,
+  onToggleFollow,
+  onShowFullLine,
+  onBackFromVehicle,
 }: SidebarProps) {
   const [query, setQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -161,12 +200,76 @@ export default function Sidebar({
       : stcpSearch.matchingLines.length === 0 &&
         stcpSearch.matchingStops.length === 0;
 
+  const focusedMetroLine =
+    mode === "metro" && focusedMetroLineId
+      ? lineMap.get(focusedMetroLineId) ?? null
+      : null;
+  const focusedStcpLine =
+    mode === "stcp" && selectedStcpLineId
+      ? stcpLineMap.get(selectedStcpLineId) ?? null
+      : null;
+  const hasDesktopDetail = Boolean(
+    selectedTrain || selectedStcpVehicle || focusedMetroLine || focusedStcpLine
+  );
+
   return (
     <aside
-      className="pointer-events-none fixed inset-x-3 top-0 z-30 md:inset-x-auto md:top-4 md:left-4 md:w-[344px]"
+      className="pointer-events-none fixed inset-x-3 top-0 z-30 md:inset-x-auto md:top-4 md:left-4 md:w-[356px]"
       style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
     >
-      <div className="pointer-events-auto flex max-h-[calc(100dvh-6.25rem)] flex-col overflow-hidden rounded-2xl border border-black/6 bg-white/88 shadow-xl shadow-slate-900/8 backdrop-blur-xl">
+      <div
+        className={`pointer-events-auto flex flex-col overflow-hidden rounded-2xl border border-black/6 bg-white/90 shadow-xl shadow-slate-900/8 backdrop-blur-xl ${
+          hasDesktopDetail
+            ? "md:h-[calc(100dvh-6.25rem)]"
+            : "max-h-[calc(100dvh-6.25rem)]"
+        }`}
+      >
+        {/* Desktop-only Vehicle Detail or Live Line Thermometer */}
+        {selectedTrain || selectedStcpVehicle ? (
+          <div className="hidden h-full min-h-0 flex-col md:flex">
+            <VehicleDetailView
+              train={selectedTrain}
+              stcpVehicle={selectedStcpVehicle}
+              isFollowing={isFollowing}
+              onToggleFollow={onToggleFollow}
+              onShowFullLine={onShowFullLine}
+              onBack={onBackFromVehicle}
+              onSelectMetroStation={onSelectMetroStationById}
+              onSelectStcpStop={onPickStcpStopById}
+            />
+          </div>
+        ) : focusedMetroLine ? (
+          <div className="hidden h-full min-h-0 flex-col md:flex">
+            <LineThermometer
+              metroLine={focusedMetroLine}
+              metroTrains={activeTrains}
+              onBack={onClearFocusedMetroLine}
+              onFitLine={() => onFitMetroLine(focusedMetroLine.id)}
+              onSelectMetroStation={onSelectMetroStationById}
+              onSelectMetroTrain={onSelectMetroTrain}
+              onSwitchMetroLine={onFocusMetroLine}
+            />
+          </div>
+        ) : focusedStcpLine ? (
+          <div className="hidden h-full min-h-0 flex-col md:flex">
+            <LineThermometer
+              stcpLine={focusedStcpLine}
+              stcpVehicles={activeStcpVehicles}
+              onBack={onClearFocusedStcpLine}
+              onFitLine={() => onFitStcpLine(focusedStcpLine.id)}
+              onSelectStcpStop={onPickStcpStopById}
+              onSelectStcpVehicle={onSelectStcpVehicle}
+              onSwitchStcpLine={onFocusStcpLine}
+            />
+          </div>
+        ) : null}
+
+        {/* Standard Sidebar Content (hidden on desktop when thermometer/vehicle is open) */}
+        <div
+          className={`flex min-h-0 flex-1 flex-col overflow-hidden ${
+            hasDesktopDetail ? "md:hidden" : ""
+          }`}
+        >
         {/* Header with dynamic operator logo */}
         <div className="flex items-center justify-between gap-2.5 px-3.5 pt-3 pb-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -285,7 +388,7 @@ export default function Sidebar({
                     <button
                       key={line.id}
                       type="button"
-                      onClick={() => onToggleLine(line.id)}
+                      onClick={() => onFocusMetroLine(line.id)}
                       className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold transition-all active:scale-95 ${
                         active
                           ? "bg-white text-slate-900 shadow-xs ring-1 ring-black/10"
@@ -389,7 +492,7 @@ export default function Sidebar({
                         type="button"
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => {
-                          onToggleLine(line.id);
+                          onFocusMetroLine(line.id);
                           setQuery("");
                           setIsSearchFocused(false);
                           setMobileOpen(false);
@@ -607,7 +710,7 @@ export default function Sidebar({
                     <button
                       key={line.id}
                       type="button"
-                      onClick={() => onToggleLine(line.id)}
+                      onClick={() => onFocusMetroLine(line.id)}
                       aria-pressed={isActive}
                       className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-all active:scale-[0.99] ${
                         isActive
@@ -763,6 +866,7 @@ export default function Sidebar({
               Percursos e paragens · GTFS oficial STCP (16-12-2026)
             </div>
           )}
+        </div>
         </div>
       </div>
     </aside>
