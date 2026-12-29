@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import type {
+  CustomLayerInterface,
+  CustomRenderMethodInput,
   GeoJSONSource,
   MapLayerMouseEvent,
   StyleSpecification,
 } from "maplibre-gl";
+import * as THREE from "three";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
   computeActiveTrains,
@@ -19,7 +22,13 @@ import {
   stationMap,
   stations,
 } from "@/lib/metro-engine";
-import type { ActiveTrain, FlyToRequest, LineId } from "@/types/metro";
+import { createMetroTrainFactory } from "@/lib/metro-3d-model";
+import {
+  ALL_LINE_IDS,
+  type ActiveTrain,
+  type FlyToRequest,
+  type LineId,
+} from "@/types/metro";
 
 interface MetroMapProps {
   visibleLines: Set<LineId>;
@@ -58,13 +67,8 @@ const LINE_OFFSETS: Record<LineId, number> = {
   F: 2.5,
 };
 
-const METERS_PER_DEG_LAT = 111320;
-const CARRIAGE_HALF_W = 2.5; // 5m wide
-const CARRIAGE_HALF_L = 9; // 18m long
-const CARRIAGE_OFFSETS_M = [-19.8, 0, 19.8]; // 1.8m gap between 3 carriages
-
 /**
- * Generates high-DPI circular line badges floating above the 3D extruded trains.
+ * Generates high-DPI circular line badges floating above the 3D Three.js trains.
  */
 function createTrainBadgeImage(
   letter: string,
@@ -79,7 +83,6 @@ function createTrainBadgeImage(
   const cx = size / 2;
   const cy = size / 2;
 
-  // Soft drop shadow
   ctx.save();
   ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
   ctx.filter = "blur(3px)";
@@ -88,19 +91,16 @@ function createTrainBadgeImage(
   ctx.fill();
   ctx.restore();
 
-  // Crisp 2px white ring
   ctx.fillStyle = "#FFFFFF";
   ctx.beginPath();
   ctx.arc(cx, cy, 18.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Official line color fill
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(cx, cy, 14.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Bold letter
   ctx.fillStyle = textColor;
   ctx.font = "800 19px system-ui, -apple-system, BlinkMacSystemFont, sans-serif";
   ctx.textAlign = "center";
@@ -174,80 +174,6 @@ function buildTrainsPointsGeoJson(
   };
 }
 
-/**
- * Generates 3 aligned 3D-extrudable rectangular carriage polygons per active train
- * oriented along the train's exact geographic bearing.
- */
-function buildTrains3DGeoJson(
-  trains: ActiveTrain[]
-): GeoJSON.FeatureCollection<GeoJSON.Polygon> {
-  const features: GeoJSON.Feature<GeoJSON.Polygon>[] = [];
-
-  for (let i = 0; i < trains.length; i++) {
-    const tr = trains[i];
-    const line = lineMap.get(tr.lineId);
-    const color = line?.color ?? "#0f172a";
-
-    const rad = (tr.bearing * Math.PI) / 180;
-    const sinB = Math.sin(rad);
-    const cosB = Math.cos(rad);
-    // Perpendicular right vector
-    const rX = cosB;
-    const rY = -sinB;
-    const metersPerDegLng =
-      METERS_PER_DEG_LAT * Math.cos((tr.lat * Math.PI) / 180);
-
-    for (let c = 0; c < CARRIAGE_OFFSETS_M.length; c++) {
-      const offsetM = CARRIAGE_OFFSETS_M[c];
-      const cxM = sinB * offsetM;
-      const cyM = cosB * offsetM;
-
-      // Four corners around carriage center (CCW order)
-      const fX = sinB * CARRIAGE_HALF_L;
-      const fY = cosB * CARRIAGE_HALF_L;
-      const sX = rX * CARRIAGE_HALF_W;
-      const sY = rY * CARRIAGE_HALF_W;
-
-      const p0: [number, number] = [
-        tr.lng + (cxM - fX - sX) / metersPerDegLng,
-        tr.lat + (cyM - fY - sY) / METERS_PER_DEG_LAT,
-      ];
-      const p1: [number, number] = [
-        tr.lng + (cxM - fX + sX) / metersPerDegLng,
-        tr.lat + (cyM - fY + sY) / METERS_PER_DEG_LAT,
-      ];
-      const p2: [number, number] = [
-        tr.lng + (cxM + fX + sX) / metersPerDegLng,
-        tr.lat + (cyM + fY + sY) / METERS_PER_DEG_LAT,
-      ];
-      const p3: [number, number] = [
-        tr.lng + (cxM + fX - sX) / metersPerDegLng,
-        tr.lat + (cyM + fY - sY) / METERS_PER_DEG_LAT,
-      ];
-
-      features.push({
-        type: "Feature",
-        properties: {
-          tripId: tr.tripId,
-          lineId: tr.lineId,
-          color,
-          height: c === 2 ? 7.6 : 7.0,
-          baseHeight: 0.2,
-        },
-        geometry: {
-          type: "Polygon",
-          coordinates: [[p0, p1, p2, p3, p0]],
-        },
-      });
-    }
-  }
-
-  return {
-    type: "FeatureCollection",
-    features,
-  };
-}
-
 interface FloatingTrainLabel {
   tripId: string;
   lineId: LineId;
@@ -314,7 +240,7 @@ export default function MetroMap({
     onClearSelectionRef.current = onClearSelection;
   }, [onClearSelection]);
 
-  // Initialize MapLibre instance + rAF loop
+  // Initialize MapLibre instance + Three.js 3D CustomLayer + animation loop
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
@@ -344,11 +270,158 @@ export default function MetroMap({
 
     mapRef.current = map;
 
+    // Shared Three.js world anchor at PORTO_CENTER
+    const origin = maplibregl.MercatorCoordinate.fromLngLat(
+      [PORTO_CENTER.lng, PORTO_CENTER.lat],
+      0
+    );
+    const meterScale = origin.meterInMercatorCoordinateUnits();
+    const rotationX = new THREE.Matrix4().makeRotationAxis(
+      new THREE.Vector3(1, 0, 0),
+      Math.PI / 2
+    );
+    const originMatrix = new THREE.Matrix4()
+      .makeTranslation(origin.x, origin.y, origin.z)
+      .scale(new THREE.Vector3(meterScale, -meterScale, meterScale))
+      .multiply(rotationX);
+
+    const createThreeTrainsLayer = (): CustomLayerInterface => {
+      let camera: THREE.Camera | null = null;
+      let scene: THREE.Scene | null = null;
+      let renderer: THREE.WebGLRenderer | null = null;
+      let trainFactory: ReturnType<typeof createMetroTrainFactory> | null =
+        null;
+      const projMatrix = new THREE.Matrix4();
+      const meshPools = new Map<LineId, THREE.Group[]>();
+      const usedCounts = new Map<LineId, number>();
+
+      for (const id of ALL_LINE_IDS) {
+        meshPools.set(id, []);
+        usedCounts.set(id, 0);
+      }
+
+      return {
+        id: "metro-trains-3d-models",
+        type: "custom",
+        renderingMode: "3d",
+
+        onAdd(m, gl) {
+          camera = new THREE.Camera();
+          scene = new THREE.Scene();
+          trainFactory = createMetroTrainFactory();
+
+          const ambient = new THREE.AmbientLight(0xffffff, 1.05);
+          scene.add(ambient);
+
+          const sun = new THREE.DirectionalLight(0xffffff, 1.0);
+          sun.position.set(80, 140, -60);
+          scene.add(sun);
+
+          const fill = new THREE.DirectionalLight(0xe2e8f0, 0.5);
+          fill.position.set(-70, 90, 70);
+          scene.add(fill);
+
+          renderer = new THREE.WebGLRenderer({
+            canvas: m.getCanvas(),
+            context: gl,
+            antialias: true,
+          });
+          renderer.autoClear = false;
+        },
+
+        render(_gl, args: CustomRenderMethodInput) {
+          if (!renderer || !scene || !camera || !trainFactory) return;
+
+          const rawMatrix = args.defaultProjectionData?.mainMatrix;
+          if (!rawMatrix) return;
+
+          projMatrix.fromArray(rawMatrix);
+          camera.projectionMatrix.copy(projMatrix).multiply(originMatrix);
+
+          // Reset pool usage counts
+          for (const id of ALL_LINE_IDS) {
+            usedCounts.set(id, 0);
+          }
+
+          const zoom = map.getZoom();
+          // Subtle zoom-adaptive visual scale so 3D trains stay sleek up close and legible from afar
+          const visualScale = Math.max(
+            1.25,
+            Math.min(3.1, Math.pow(2, (14.4 - zoom) * 0.42))
+          );
+
+          const trains = activeTrainsRef.current;
+          for (let i = 0; i < trains.length; i++) {
+            const tr = trains[i];
+            const pool = meshPools.get(tr.lineId);
+            if (!pool) continue;
+
+            const idx = usedCounts.get(tr.lineId) ?? 0;
+            usedCounts.set(tr.lineId, idx + 1);
+
+            let mesh = pool[idx];
+            if (!mesh) {
+              const color = lineMap.get(tr.lineId)?.color ?? "#0072CE";
+              mesh = trainFactory.createTrainMesh(tr.lineId, color);
+              pool.push(mesh);
+              scene.add(mesh);
+            }
+
+            const mc = maplibregl.MercatorCoordinate.fromLngLat(
+              [tr.lng, tr.lat],
+              0
+            );
+            mesh.position.set(
+              (mc.x - origin.x) / meterScale,
+              0,
+              (mc.y - origin.y) / meterScale
+            );
+            mesh.rotation.y = -(tr.bearing * Math.PI) / 180;
+            mesh.scale.setScalar(visualScale);
+            mesh.visible = true;
+          }
+
+          // Hide any unused pooled meshes
+          for (const id of ALL_LINE_IDS) {
+            const pool = meshPools.get(id);
+            const used = usedCounts.get(id) ?? 0;
+            if (!pool) continue;
+            for (let j = used; j < pool.length; j++) {
+              pool[j].visible = false;
+            }
+          }
+
+          renderer.resetState();
+          renderer.render(scene, camera);
+
+          if (trains.length > 0) {
+            map.triggerRepaint();
+          }
+        },
+
+        onRemove() {
+          if (trainFactory) {
+            trainFactory.dispose();
+            trainFactory = null;
+          }
+          if (renderer) {
+            renderer.dispose();
+            renderer = null;
+          }
+          scene = null;
+          camera = null;
+          for (const id of ALL_LINE_IDS) {
+            meshPools.set(id, []);
+          }
+        },
+      };
+    };
+
     let rafId = 0;
     let rafStarted = false;
     let fallbackApplied = false;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
-    let lastGeoJsonUpdateMs = 0;
+    let lastPointUpdateMs = 0;
     let lastReactTickMs = 0;
 
     const clearFallbackTimer = () => {
@@ -399,37 +472,29 @@ export default function MetroMap({
     };
 
     const animate = (nowMs: number) => {
-      // Update GeoJSON at ~30fps for smooth 3D extrusion animation with low overhead
-      if (nowMs - lastGeoJsonUpdateMs >= 33) {
-        lastGeoJsonUpdateMs = nowMs;
-        simSecRef.current = getLocalDaySeconds();
+      simSecRef.current = getLocalDaySeconds();
 
-        const activeTrains = computeActiveTrains(
-          simSecRef.current,
-          visibleLinesRef.current
-        );
-        activeTrainsRef.current = activeTrains;
+      const activeTrains = computeActiveTrains(
+        simSecRef.current,
+        visibleLinesRef.current
+      );
+      activeTrainsRef.current = activeTrains;
 
-        if (loadedRef.current) {
-          const src3d = map.getSource("metro-trains-3d") as
-            | GeoJSONSource
-            | undefined;
-          if (src3d) {
-            src3d.setData(buildTrains3DGeoJson(activeTrains));
-          }
-          const srcPts = map.getSource("metro-trains") as
-            | GeoJSONSource
-            | undefined;
-          if (srcPts) {
-            srcPts.setData(buildTrainsPointsGeoJson(activeTrains));
-          }
+      // Sync GeoJSON hit targets & floating badges at ~30fps
+      if (loadedRef.current && nowMs - lastPointUpdateMs >= 33) {
+        lastPointUpdateMs = nowMs;
+        const srcPts = map.getSource("metro-trains") as
+          | GeoJSONSource
+          | undefined;
+        if (srcPts) {
+          srcPts.setData(buildTrainsPointsGeoJson(activeTrains));
         }
+      }
 
-        if (nowMs - lastReactTickMs >= 280) {
-          lastReactTickMs = nowMs;
-          onTickRef.current(simSecRef.current, activeTrains);
-          updateFloatingLabel();
-        }
+      if (nowMs - lastReactTickMs >= 280) {
+        lastReactTickMs = nowMs;
+        onTickRef.current(simSecRef.current, activeTrains);
+        updateFloatingLabel();
       }
 
       rafId = requestAnimationFrame(animate);
@@ -449,7 +514,7 @@ export default function MetroMap({
         }
       }
 
-      // Subtle 3D extruded buildings for Porto & Gaia (when OpenFreeMap source exists)
+      // Subtle 3D extruded buildings for Porto & Gaia
       if (
         map.getSource("openmaptiles") &&
         !map.getLayer("porto-3d-buildings")
@@ -616,7 +681,7 @@ export default function MetroMap({
         });
       }
 
-      // Readable station name labels with soft white halo (requires style glyphs)
+      // Readable station name labels with soft white halo
       if (map.getStyle()?.glyphs && !map.getLayer("metro-stations-labels")) {
         map.addLayer({
           id: "metro-stations-labels",
@@ -653,29 +718,6 @@ export default function MetroMap({
         visibleLinesRef.current
       );
       activeTrainsRef.current = initialTrains;
-
-      // 3D extruded 3-carriage train polygons
-      if (!map.getSource("metro-trains-3d")) {
-        map.addSource("metro-trains-3d", {
-          type: "geojson",
-          data: buildTrains3DGeoJson(initialTrains),
-        });
-      }
-
-      if (!map.getLayer("metro-trains-3d")) {
-        map.addLayer({
-          id: "metro-trains-3d",
-          type: "fill-extrusion",
-          source: "metro-trains-3d",
-          paint: {
-            "fill-extrusion-color": ["get", "color"],
-            "fill-extrusion-height": ["get", "height"],
-            "fill-extrusion-base": ["get", "baseHeight"],
-            "fill-extrusion-opacity": 0.95,
-            "fill-extrusion-vertical-gradient": true,
-          },
-        });
-      }
 
       // Train center points for hit targets, selection ring & floating badges
       if (!map.getSource("metro-trains")) {
@@ -732,13 +774,18 @@ export default function MetroMap({
               16,
               0.82,
             ],
-            "icon-offset": [0, -14],
+            "icon-offset": [0, -18],
             "icon-rotation-alignment": "viewport",
             "icon-pitch-alignment": "viewport",
             "icon-allow-overlap": true,
             "icon-ignore-placement": true,
           },
         });
+      }
+
+      // Insert real Three.js 3D trains above stations and below floating A-F badges
+      if (!map.getLayer("metro-trains-3d-models")) {
+        map.addLayer(createThreeTrainsLayer(), "metro-trains-badge");
       }
 
       loadedRef.current = true;
@@ -768,12 +815,11 @@ export default function MetroMap({
     const handleClick = (e: MapLayerMouseEvent) => {
       if (!loadedRef.current) return;
       const features = map.queryRenderedFeatures(e.point, {
-        layers: ["metro-trains-3d", "metro-trains-hit", "metro-stations-hit"],
+        layers: ["metro-trains-hit", "metro-stations-hit"],
       });
 
       const trainFeature = features.find(
-        (f: maplibregl.MapGeoJSONFeature) =>
-          f.layer.id === "metro-trains-3d" || f.layer.id === "metro-trains-hit"
+        (f: maplibregl.MapGeoJSONFeature) => f.layer.id === "metro-trains-hit"
       );
       if (trainFeature?.properties?.tripId) {
         onSelectTrainRef.current(String(trainFeature.properties.tripId));
@@ -794,13 +840,12 @@ export default function MetroMap({
     const handleMouseMove = (e: MapLayerMouseEvent) => {
       if (!loadedRef.current) return;
       const features = map.queryRenderedFeatures(e.point, {
-        layers: ["metro-trains-3d", "metro-trains-hit", "metro-stations-hit"],
+        layers: ["metro-trains-hit", "metro-stations-hit"],
       });
       if (features.length > 0) {
         map.getCanvas().style.cursor = "pointer";
         const trainF = features.find(
-          (f: maplibregl.MapGeoJSONFeature) =>
-            f.layer.id === "metro-trains-3d" || f.layer.id === "metro-trains-hit"
+          (f: maplibregl.MapGeoJSONFeature) => f.layer.id === "metro-trains-hit"
         );
         if (trainF?.properties?.tripId) {
           hoveredTrainRef.current = String(trainF.properties.tripId);
@@ -909,17 +954,12 @@ export default function MetroMap({
     const active = computeActiveTrains(simSecRef.current, visibleLines);
     activeTrainsRef.current = active;
 
-    const train3dSrc = map.getSource("metro-trains-3d") as
-      | GeoJSONSource
-      | undefined;
-    if (train3dSrc) {
-      train3dSrc.setData(buildTrains3DGeoJson(active));
-    }
     const trainSrc = map.getSource("metro-trains") as GeoJSONSource | undefined;
     if (trainSrc) {
       trainSrc.setData(buildTrainsPointsGeoJson(active));
     }
     onTickRef.current(simSecRef.current, active);
+    map.triggerRepaint();
   }, [visibleLines]);
 
   // Sync selected station highlight
@@ -990,7 +1030,7 @@ export default function MetroMap({
           className="pointer-events-none absolute z-20 flex -translate-x-1/2 -translate-y-full items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md"
           style={{
             left: floatingTrainLabel.x,
-            top: floatingTrainLabel.y - 26,
+            top: floatingTrainLabel.y - 30,
           }}
         >
           <span
