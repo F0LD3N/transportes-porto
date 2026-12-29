@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Search, TrainFront, X } from "lucide-react";
+import { Search, X } from "lucide-react";
+import MetroLogo from "@/components/MetroLogo";
 import {
   formatClock,
   lines,
@@ -62,9 +63,7 @@ export default function TopBar({
         {/* Title & Live Status */}
         <div className="pointer-events-auto flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-zinc-950/78 px-3.5 py-2 shadow-xl backdrop-blur-xl md:justify-start">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/20 text-sky-400 ring-1 ring-sky-400/30">
-              <TrainFront className="h-4.5 w-4.5" />
-            </div>
+            <MetroLogo className="h-8 w-8 shrink-0" />
             <div className="leading-tight">
               <h1 className="text-sm font-semibold tracking-tight text-white sm:text-base">
                 Metro do Porto{" "}

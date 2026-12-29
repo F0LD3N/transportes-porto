@@ -14,21 +14,16 @@ import {
   lineMap,
   lines,
   PORTO_CENTER,
+  PORTO_MAX_BOUNDS,
   stationMap,
   stations,
 } from "@/lib/metro-engine";
-import type {
-  ActiveTrain,
-  FlyToRequest,
-  LineId,
-  SpeedMultiplier,
-} from "@/types/metro";
+import type { ActiveTrain, FlyToRequest, LineId } from "@/types/metro";
 
 interface MetroMapProps {
   visibleLines: Set<LineId>;
   selectedStationId: string | null;
   selectedTrainId: string | null;
-  speedMultiplier: SpeedMultiplier;
   flyToRequest: FlyToRequest | null;
   onSelectStation: (stationId: string) => void;
   onSelectTrain: (trainId: string) => void;
@@ -214,7 +209,6 @@ export default function MetroMap({
   visibleLines,
   selectedStationId,
   selectedTrainId,
-  speedMultiplier,
   flyToRequest,
   onSelectStation,
   onSelectTrain,
@@ -226,7 +220,6 @@ export default function MetroMap({
   const loadedRef = useRef(false);
 
   const visibleLinesRef = useRef(visibleLines);
-  const speedRef = useRef(speedMultiplier);
   const selectedStationRef = useRef(selectedStationId);
   const selectedTrainRef = useRef(selectedTrainId);
   const simSecRef = useRef<number>(0);
@@ -244,9 +237,6 @@ export default function MetroMap({
   useEffect(() => {
     visibleLinesRef.current = visibleLines;
   }, [visibleLines]);
-  useEffect(() => {
-    speedRef.current = speedMultiplier;
-  }, [speedMultiplier]);
   useEffect(() => {
     selectedStationRef.current = selectedStationId;
   }, [selectedStationId]);
@@ -278,8 +268,9 @@ export default function MetroMap({
       style: OPENFREEMAP_DARK_STYLE,
       center: [PORTO_CENTER.lng, PORTO_CENTER.lat],
       zoom: PORTO_CENTER.zoom,
-      minZoom: 9.5,
-      maxZoom: 17.5,
+      minZoom: 10.5,
+      maxZoom: 16.5,
+      maxBounds: PORTO_MAX_BOUNDS,
       pitchWithRotate: false,
       dragRotate: false,
       attributionControl: false,
@@ -296,7 +287,6 @@ export default function MetroMap({
     let rafStarted = false;
     let fallbackApplied = false;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
-    let lastFrameMs = performance.now();
     let lastReactTickMs = 0;
 
     const clearFallbackTimer = () => {
@@ -318,11 +308,7 @@ export default function MetroMap({
     };
 
     const animate = (nowMs: number) => {
-      const deltaMs = Math.min(100, Math.max(0, nowMs - lastFrameMs));
-      lastFrameMs = nowMs;
-
-      simSecRef.current =
-        (simSecRef.current + (deltaMs / 1000) * speedRef.current) % 86400;
+      simSecRef.current = getLocalDaySeconds();
 
       const activeTrains = computeActiveTrains(
         simSecRef.current,
@@ -604,7 +590,6 @@ export default function MetroMap({
 
       if (!rafStarted) {
         rafStarted = true;
-        lastFrameMs = performance.now();
         rafId = requestAnimationFrame(animate);
       }
     };

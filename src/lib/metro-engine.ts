@@ -16,6 +16,12 @@ export const PORTO_CENTER: { lng: number; lat: number; zoom: number } = {
   zoom: 12,
 };
 
+/** Navigable bounds covering the entire Metro do Porto network [SW, NE] in [lng, lat] */
+export const PORTO_MAX_BOUNDS: [[number, number], [number, number]] = [
+  [-8.82, 41.08],
+  [-8.48, 41.43],
+];
+
 export const stations: Station[] = stationsRaw as Station[];
 export const lines: MetroLine[] = linesRaw as MetroLine[];
 export const schedules: RoutePattern[] = schedulesRaw as RoutePattern[];

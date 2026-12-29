@@ -9,7 +9,7 @@ Aplicação web interativa e mobile-first inspirada no `metropolitano.pt`, dedic
 - **Linhas A–F** com cores oficiais e filtros rápidos otimizados para polegar no telemóvel.
 - **Pesquisa de estações** sem sensibilidade a acentos com *flyTo* suave e abertura automática do painel de tempos de espera.
 - **Painéis responsivos:** sidebar translúcida no desktop e *bottom sheet* deslizável no mobile.
-- **Controlo de velocidade** (`1x`, `5x`, `10x`) e botão **Centrar no Porto**.
+- **Tempo real contínuo** sincronizado com o relógio local, área navegável limitada à rede do Metro do Porto e botão **Centrar no Porto**.
 - **Preparado para GTFS oficial** através de script Node.js incluído.
 
 ## Correr localmente

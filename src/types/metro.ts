@@ -61,8 +61,6 @@ export interface UpcomingDeparture {
   status: "at_station" | "arriving" | "scheduled";
 }
 
-export type SpeedMultiplier = 1 | 5 | 10;
-
 export interface FlyToRequest {
   lng: number;
   lat: number;

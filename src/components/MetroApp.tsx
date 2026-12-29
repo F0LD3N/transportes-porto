@@ -17,7 +17,6 @@ import {
   type ActiveTrain,
   type FlyToRequest,
   type LineId,
-  type SpeedMultiplier,
   type Station,
 } from "@/types/metro";
 
@@ -44,7 +43,6 @@ export default function MetroApp() {
     null
   );
   const [selectedTrainId, setSelectedTrainId] = useState<string | null>(null);
-  const [speedMultiplier, setSpeedMultiplier] = useState<SpeedMultiplier>(1);
   const [simClockSec, setSimClockSec] = useState<number | null>(null);
   const [activeTrains, setActiveTrains] = useState<ActiveTrain[]>([]);
   const [flyToRequest, setFlyToRequest] = useState<FlyToRequest | null>(null);
@@ -170,7 +168,6 @@ export default function MetroApp() {
         visibleLines={visibleLines}
         selectedStationId={selectedStationId}
         selectedTrainId={selectedTrainId}
-        speedMultiplier={speedMultiplier}
         flyToRequest={flyToRequest}
         onSelectStation={handleSelectStation}
         onSelectTrain={handleSelectTrain}
@@ -201,8 +198,6 @@ export default function MetroApp() {
       />
 
       <MapControls
-        speedMultiplier={speedMultiplier}
-        onChangeSpeed={setSpeedMultiplier}
         onCenterPorto={handleCenterPorto}
         isSheetOpen={isSheetOpen}
       />
