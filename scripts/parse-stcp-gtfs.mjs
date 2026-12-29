@@ -149,17 +149,19 @@ async function streamCsv(filename, onRow) {
 }
 
 function roundCoord(n) {
-  return Math.round(n * 1e5) / 1e5;
+  return Math.round(n * 1e6) / 1e6;
 }
 
-function decimateShape(coords, maxPts = 180) {
-  if (coords.length <= maxPts) return coords;
-  const step = (coords.length - 1) / (maxPts - 1);
-  const out = [];
-  for (let i = 0; i < maxPts - 1; i++) {
-    out.push(coords[Math.round(i * step)]);
+function dedupeConsecutiveCoords(coords) {
+  if (coords.length <= 1) return coords;
+  const out = [coords[0]];
+  for (let i = 1; i < coords.length; i++) {
+    const prev = out[out.length - 1];
+    const curr = coords[i];
+    if (curr[0] !== prev[0] || curr[1] !== prev[1]) {
+      out.push(curr);
+    }
   }
-  out.push(coords[coords.length - 1]);
   return out;
 }
 
@@ -204,31 +206,82 @@ async function main() {
     });
   });
 
-  // 3. Trips — pick a small candidate set (max 15 trips per line/direction) to keep streaming RAM tiny
-  const tripMeta = new Map();
-  const tripCounts = new Map();
-  const neededShapes = new Set();
+  // 3. Trips — scan ALL trips to find the most frequent canonical shape_id per (lineId, direction)
+  const shapeCountsByLineDir = new Map(); // `${lineId}|${dir}` -> Map<shapeId, count>
+  const allTrips = [];
   await streamCsv("trips.txt", (t) => {
     const info = routeIdToLine.get(t.route_id);
-    if (!info) return;
+    if (!info || !t.trip_id) return;
     const dir = Number(t.direction_id) === 1 ? 1 : 0;
+    const shapeId = (t.shape_id || "").trim();
     const key = `${info.id}|${dir}`;
-    const c = tripCounts.get(key) ?? 0;
-    // Prefer trips with shapes and distinct shape_ids
-    if (c >= 15 && (!t.shape_id || neededShapes.has(t.shape_id))) return;
-    tripCounts.set(key, c + 1);
-    tripMeta.set(t.trip_id, {
-      lineId: info.id,
-      direction: dir,
-      shapeId: t.shape_id || "",
-    });
-    if (t.shape_id) neededShapes.add(t.shape_id);
+    let counts = shapeCountsByLineDir.get(key);
+    if (!counts) {
+      counts = new Map();
+      shapeCountsByLineDir.set(key, counts);
+    }
+    counts.set(shapeId, (counts.get(shapeId) ?? 0) + 1);
+    allTrips.push({ tripId: t.trip_id, key, lineId: info.id, direction: dir, shapeId });
   });
 
-  // 4. Stream stop_times.txt only for candidate trips
+  // Select canonical (most frequent) shape_id per (lineId, direction), preferring non-empty shape_id
+  const canonicalShapeByLineDir = new Map();
+  for (const [key, counts] of shapeCountsByLineDir.entries()) {
+    let bestShapeId = null;
+    let bestCount = -1;
+    let bestHasShape = false;
+    for (const [shapeId, count] of counts.entries()) {
+      const hasShape = shapeId.length > 0;
+      if (
+        (hasShape && !bestHasShape) ||
+        (hasShape === bestHasShape && count > bestCount)
+      ) {
+        bestShapeId = shapeId;
+        bestCount = count;
+        bestHasShape = hasShape;
+      }
+    }
+    if (bestShapeId !== null) {
+      canonicalShapeByLineDir.set(key, bestShapeId);
+    }
+  }
+
+  const candidateTrips = new Map(); // tripId -> { key, lineId, direction, shapeId }
+  const usedShapeIds = new Set();
+  for (const tr of allTrips) {
+    if (canonicalShapeByLineDir.get(tr.key) !== tr.shapeId) continue;
+    candidateTrips.set(tr.tripId, tr);
+    if (tr.shapeId) usedShapeIds.add(tr.shapeId);
+  }
+
+  // 4a. Pass 1 over stop_times.txt: count valid stops per candidate trip (low RAM)
+  const stopCountByTrip = new Map();
+  await streamCsv("stop_times.txt", (st) => {
+    if (!candidateTrips.has(st.trip_id)) return;
+    const seq = Number(st.stop_sequence);
+    if (Number.isNaN(seq) || !stopMap.has(st.stop_id)) return;
+    stopCountByTrip.set(st.trip_id, (stopCountByTrip.get(st.trip_id) ?? 0) + 1);
+  });
+
+  // Pick representative trip with the most stops for each canonical (lineId, direction, shapeId)
+  const bestTripIdByLineDir = new Map();
+  const bestTripCountByLineDir = new Map();
+  for (const [tripId, count] of stopCountByTrip.entries()) {
+    if (count < 2) continue;
+    const meta = candidateTrips.get(tripId);
+    const prevCount = bestTripCountByLineDir.get(meta.key) ?? -1;
+    if (count > prevCount) {
+      bestTripIdByLineDir.set(meta.key, tripId);
+      bestTripCountByLineDir.set(meta.key, count);
+    }
+  }
+
+  const selectedTripIds = new Set(bestTripIdByLineDir.values());
+
+  // 4b. Pass 2 over stop_times.txt: collect exact ordered stops only for selected representative trips
   const stopsByTrip = new Map();
   await streamCsv("stop_times.txt", (st) => {
-    if (!tripMeta.has(st.trip_id)) return;
+    if (!selectedTripIds.has(st.trip_id)) return;
     const seq = Number(st.stop_sequence);
     if (Number.isNaN(seq) || !stopMap.has(st.stop_id)) return;
     let list = stopsByTrip.get(st.trip_id);
@@ -239,27 +292,19 @@ async function main() {
     list.push({ seq, stopId: st.stop_id });
   });
 
-  // Pick longest trip per (lineId, direction)
   const bestTripByLineDir = new Map();
-  const usedShapeIds = new Set();
-  for (const [tripId, entries] of stopsByTrip.entries()) {
+  for (const [key, tripId] of bestTripIdByLineDir.entries()) {
+    const meta = candidateTrips.get(tripId);
+    const entries = stopsByTrip.get(tripId) ?? [];
     if (entries.length < 2) continue;
-    const meta = tripMeta.get(tripId);
-    const key = `${meta.lineId}|${meta.direction}`;
-    const prev = bestTripByLineDir.get(key);
-    if (!prev || entries.length > prev.entries.length) {
-      bestTripByLineDir.set(key, {
-        direction: meta.direction,
-        shapeId: meta.shapeId,
-        entries,
-      });
-    }
-  }
-  for (const b of bestTripByLineDir.values()) {
-    if (b.shapeId) usedShapeIds.add(b.shapeId);
+    bestTripByLineDir.set(key, {
+      direction: meta.direction,
+      shapeId: meta.shapeId,
+      entries,
+    });
   }
 
-  // 5. Stream shapes.txt only for selected shape_ids
+  // 5. Stream shapes.txt only for selected canonical shape_ids (full street geometry, no decimation)
   const shapePts = new Map();
   const shapesPath = path.join(GTFS_DIR, "shapes.txt");
   if (fs.existsSync(shapesPath) && usedShapeIds.size > 0) {
@@ -283,7 +328,7 @@ async function main() {
     pts.sort((a, b) => a.seq - b.seq);
     shapeMap.set(
       shapeId,
-      decimateShape(pts.map((p) => [p.lng, p.lat]), 180)
+      dedupeConsecutiveCoords(pts.map((p) => [p.lng, p.lat]))
     );
   }
 
@@ -303,13 +348,19 @@ async function main() {
       const stops = buildOrderedStops(outTrip);
       if (stops.length < 2) continue;
 
-      const inTrip = bestTripByLineDir.get(`${lineId}|1`);
-      const stopsInbound =
-        inTrip && outTrip.direction === 0 ? buildOrderedStops(inTrip) : undefined;
+      const inTrip =
+        outTrip.direction === 0 ? bestTripByLineDir.get(`${lineId}|1`) : undefined;
+      const stopsInbound = inTrip ? buildOrderedStops(inTrip) : undefined;
 
       const shape =
         (outTrip.shapeId && shapeMap.get(outTrip.shapeId)) ||
         stops.map((s) => [s.lng, s.lat]);
+
+      const shapeInbound =
+        stopsInbound && stopsInbound.length >= 2
+          ? (inTrip.shapeId && shapeMap.get(inTrip.shapeId)) ||
+            stopsInbound.map((s) => [s.lng, s.lat])
+          : undefined;
 
       const longName =
         lineLongNames.get(lineId) ||
@@ -328,6 +379,9 @@ async function main() {
       };
       if (stopsInbound && stopsInbound.length >= 2) {
         entry.stopsInbound = stopsInbound;
+      }
+      if (shapeInbound && shapeInbound.length >= 2) {
+        entry.shapeInbound = shapeInbound;
       }
 
       outputLines.push(entry);

@@ -265,13 +265,26 @@ function buildTrainsPointsGeoJson(
 }
 
 function buildStcpLinesGeoJson(): GeoJSON.FeatureCollection<GeoJSON.LineString> {
+  const features: GeoJSON.Feature<GeoJSON.LineString>[] = [];
+  for (const line of stcpLines) {
+    if (line.shape.length >= 2) {
+      features.push({
+        type: "Feature",
+        properties: { lineId: line.id, color: line.color, direction: 0 },
+        geometry: { type: "LineString", coordinates: line.shape },
+      });
+    }
+    if (line.shapeInbound && line.shapeInbound.length >= 2) {
+      features.push({
+        type: "Feature",
+        properties: { lineId: line.id, color: line.color, direction: 1 },
+        geometry: { type: "LineString", coordinates: line.shapeInbound },
+      });
+    }
+  }
   return {
     type: "FeatureCollection",
-    features: stcpLines.map((line) => ({
-      type: "Feature",
-      properties: { lineId: line.id, color: line.color },
-      geometry: { type: "LineString", coordinates: line.shape },
-    })),
+    features,
   };
 }
 

@@ -112,8 +112,10 @@ export interface StcpLine {
   headwayMin: number;
   stops: StcpStop[];
   stopsInbound?: StcpStop[];
-  /** GeoJSON coordinate order: [lng, lat] */
+  /** GeoJSON coordinate order: [lng, lat] (direction 0 / outbound) */
   shape: [number, number][];
+  /** GeoJSON coordinate order: [lng, lat] (direction 1 / inbound) */
+  shapeInbound?: [number, number][];
 }
 
 export interface RawLiveStcpVehicle {

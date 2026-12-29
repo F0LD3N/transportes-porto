@@ -102,7 +102,12 @@ function precomputeDirection(
   direction: 0 | 1
 ): PrecomputedStcpDirection {
   const stops = getLineStopsForDirection(line, direction);
-  const shape = direction === 0 ? line.shape : [...line.shape].reverse();
+  const shape =
+    direction === 1
+      ? line.shapeInbound && line.shapeInbound.length >= 2
+        ? line.shapeInbound
+        : [...line.shape].reverse()
+      : line.shape;
 
   const matchIndices: number[] = [];
   let cursor = 0;
@@ -159,11 +164,14 @@ for (const line of stcpLines) {
   precomputedDirections.push(precomputeDirection(line, 1));
 }
 
-// Deduplicated stops across all STCP lines
+// Deduplicated stops across all STCP lines (strictly by stop_id, both directions)
 export const allStcpStops: StcpStopWithLines[] = (() => {
   const map = new Map<string, StcpStopWithLines>();
   for (const line of stcpLines) {
-    for (const stop of line.stops) {
+    const directionalStops = line.stopsInbound
+      ? [...line.stops, ...line.stopsInbound]
+      : line.stops;
+    for (const stop of directionalStops) {
       const existing = map.get(stop.id);
       if (existing) {
         if (!existing.lines.includes(line.id)) existing.lines.push(line.id);
