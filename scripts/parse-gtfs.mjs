@@ -258,12 +258,35 @@ function main() {
     );
   }
 
+  // 3b. Optional calendar.txt to classify weekday / saturday / sunday services
+  const calendarPath = path.join(GTFS_DIR, "calendar.txt");
+  const serviceTypeMap = new Map();
+  if (fs.existsSync(calendarPath)) {
+    const calendarRaw = readCsvFile("calendar.txt");
+    for (const c of calendarRaw) {
+      if (!c.service_id) continue;
+      const isWeekday =
+        c.monday === "1" ||
+        c.tuesday === "1" ||
+        c.wednesday === "1" ||
+        c.thursday === "1" ||
+        c.friday === "1";
+      const isSat = c.saturday === "1";
+      const isSun = c.sunday === "1";
+      if (isWeekday && !isSat && !isSun) serviceTypeMap.set(c.service_id, "weekday");
+      else if (isSat && !isWeekday && !isSun) serviceTypeMap.set(c.service_id, "saturday");
+      else if (isSun && !isWeekday && !isSat) serviceTypeMap.set(c.service_id, "sunday");
+      else serviceTypeMap.set(c.service_id, "all");
+    }
+  }
+
   // 4. Filter trips for lines A-F
   const tripMap = new Map();
   for (const t of tripsRaw) {
     const lineId = routeIdToLine.get(t.route_id);
     if (!lineId) continue;
     const dir = Number(t.direction_id) === 1 ? 1 : 0;
+    const serviceType = (t.service_id && serviceTypeMap.get(t.service_id)) || "all";
     tripMap.set(t.trip_id, {
       tripId: t.trip_id,
       routeId: t.route_id,
@@ -271,6 +294,7 @@ function main() {
       direction: dir,
       headsign: t.trip_headsign || "",
       shapeId: t.shape_id || "",
+      serviceType,
     });
   }
 
@@ -318,11 +342,12 @@ function main() {
       rawStopMap.get(stationIds[stationIds.length - 1])?.name ||
       trip.lineId;
 
-    const patternKey = `${trip.lineId}|${trip.direction}|${stationIds.join(">")}`;
+    const patternKey = `${trip.lineId}|${trip.direction}|${trip.serviceType}|${stationIds.join(">")}`;
     if (!patternBuckets.has(patternKey)) {
       patternBuckets.set(patternKey, {
         lineId: trip.lineId,
         direction: trip.direction,
+        serviceType: trip.serviceType,
         headsign,
         stationIds,
         arrivalOffsetsSec,
@@ -424,6 +449,7 @@ function main() {
       patternId: `${base}_${idx}`,
       lineId: bucket.lineId,
       direction: bucket.direction,
+      serviceType: bucket.serviceType,
       headsign: bucket.headsign,
       stationIds: bucket.stationIds,
       arrivalOffsetsSec: bucket.arrivalOffsetsSec,

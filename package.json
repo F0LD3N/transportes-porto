@@ -9,6 +9,8 @@
     "lint": "eslint",
     "parse-gtfs": "node scripts/parse-gtfs.mjs",
     "parse-stcp-gtfs": "node scripts/parse-stcp-gtfs.mjs",
+    "parse-unir-gtfs": "node scripts/parse-unir-gtfs.mjs",
+    "test": "node --experimental-strip-types --import ./scripts/test-register.mjs --test tests/*.test.ts",
     "postinstall": "node -e \"require('fs').copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs','public/maplibre-gl-worker.js')\""
   },
   "dependencies": {

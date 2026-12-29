@@ -1,6 +1,26 @@
 import stationsRaw from "@/data/stations.json";
 import linesRaw from "@/data/lines.json";
 import schedulesRaw from "@/data/schedules.json";
+import {
+  buildSegment,
+  computeBearing,
+  haversineMeters,
+  interpolateSegment,
+  normalizeSearchText,
+  type PrecomputedSegment,
+} from "@/lib/geo";
+import {
+  DAY_SEC,
+  formatClock,
+  formatClockShort,
+  formatDistance,
+  formatEta,
+  getPortoDaySeconds,
+  getPortoTimeInfo,
+  isMetroServiceOpen,
+  normalizeDaySec,
+  type ServiceDayType,
+} from "@/lib/time";
 import type {
   ActiveTrain,
   LineId,
@@ -10,19 +30,43 @@ import type {
   UpcomingDeparture,
 } from "@/types/metro";
 
+export {
+  computeBearing,
+  formatClock,
+  formatClockShort,
+  formatDistance,
+  formatEta,
+  haversineMeters,
+  isMetroServiceOpen,
+  normalizeSearchText,
+};
+
 export const PORTO_CENTER: { lng: number; lat: number; zoom: number } = {
   lng: -8.6291,
   lat: 41.1579,
   zoom: 12.9,
 };
 
-/** Navigable bounds covering the entire Metro do Porto network [SW, NE] in [lng, lat] */
-export const PORTO_MAX_BOUNDS: [[number, number], [number, number]] = [
-  [-8.82, 41.08],
-  [-8.48, 41.43],
+/** Navigable bounds covering the entire Área Metropolitana do Porto (including UNIR Lots 1–5) */
+export const AMP_MAX_BOUNDS: [[number, number], [number, number]] = [
+  [-8.95, 40.72],
+  [-8.05, 41.52],
 ];
 
+/** Alias kept for backwards compatibility */
+export const PORTO_MAX_BOUNDS = AMP_MAX_BOUNDS;
+
+export interface StationWithSearch extends Station {
+  normName: string;
+  normMunicipality: string;
+}
+
 export const stations: Station[] = stationsRaw as Station[];
+export const stationsWithSearch: StationWithSearch[] = stations.map((s) => ({
+  ...s,
+  normName: normalizeSearchText(s.name),
+  normMunicipality: s.municipality ? normalizeSearchText(s.municipality) : "",
+}));
 export const lines: MetroLine[] = linesRaw as MetroLine[];
 export const schedules: RoutePattern[] = schedulesRaw as RoutePattern[];
 
@@ -31,76 +75,12 @@ export const stationMap = new Map<string, Station>(
 );
 export const lineMap = new Map<LineId, MetroLine>(lines.map((l) => [l.id, l]));
 
-interface PrecomputedSegment {
-  /** [lng, lat] coordinates along the track from station i to station i+1 */
-  coords: [number, number][];
-  /** Cumulative distance in meters at each coordinate */
-  cumDist: number[];
-  totalDist: number;
-}
-
 interface PrecomputedPattern extends RoutePattern {
   segments: PrecomputedSegment[];
   totalDurationSec: number;
   stationIndexMap: Map<string, number>;
-}
-
-const EARTH_RADIUS_M = 6371000;
-const DAY_SEC = 86400;
-
-function toRad(deg: number): number {
-  return (deg * Math.PI) / 180;
-}
-
-function toDeg(rad: number): number {
-  return (rad * 180) / Math.PI;
-}
-
-function haversineMeters(
-  lng1: number,
-  lat1: number,
-  lng2: number,
-  lat2: number
-): number {
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return 2 * EARTH_RADIUS_M * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function computeBearing(
-  lng1: number,
-  lat1: number,
-  lng2: number,
-  lat2: number
-): number {
-  const phi1 = toRad(lat1);
-  const phi2 = toRad(lat2);
-  const dLambda = toRad(lng2 - lng1);
-  const y = Math.sin(dLambda) * Math.cos(phi2);
-  const x =
-    Math.cos(phi1) * Math.sin(phi2) -
-    Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLambda);
-  const theta = Math.atan2(y, x);
-  return (toDeg(theta) + 360) % 360;
-}
-
-function buildSegment(coords: [number, number][]): PrecomputedSegment {
-  const cumDist: number[] = [0];
-  let total = 0;
-  for (let i = 1; i < coords.length; i++) {
-    const d = haversineMeters(
-      coords[i - 1][0],
-      coords[i - 1][1],
-      coords[i][0],
-      coords[i][1]
-    );
-    total += d;
-    cumDist.push(total);
-  }
-  return { coords, cumDist, totalDist: total };
+  /** Filtered departures omitting overnight closure (01:05–05:55) when serviceType is unset */
+  activeDeparturesSec: number[];
 }
 
 function findNearestVertexIndex(
@@ -125,6 +105,9 @@ function findNearestVertexIndex(
   }
   return bestIdx;
 }
+
+const NIGHT_CLOSE_START_SEC = 1 * 3600 + 5 * 60; // 01:05
+const NIGHT_CLOSE_END_SEC = 5 * 3600 + 55 * 60; // 05:55
 
 function precomputePatterns(): PrecomputedPattern[] {
   return schedules.map((pattern) => {
@@ -168,7 +151,6 @@ function precomputePatterns(): PrecomputedPattern[] {
         ];
       }
 
-      // Snap exact endpoints to station positions for zero jitter at stops
       if (fromSt) {
         segCoords = [[fromSt.lng, fromSt.lat], ...segCoords.slice(1)];
       }
@@ -190,76 +172,74 @@ function precomputePatterns(): PrecomputedPattern[] {
       }
     });
 
+    const hasExplicitService = Boolean(
+      pattern.serviceType && pattern.serviceType !== "all"
+    );
+    const activeDeparturesSec = hasExplicitService
+      ? pattern.departuresSec
+      : pattern.departuresSec.filter((dep) => {
+          const norm = normalizeDaySec(dep);
+          return !(norm > NIGHT_CLOSE_START_SEC && norm < NIGHT_CLOSE_END_SEC);
+        });
+
     return {
       ...pattern,
       segments,
       totalDurationSec,
       stationIndexMap,
+      activeDeparturesSec,
     };
   });
 }
 
 const precomputedPatterns = precomputePatterns();
-
-function interpolateSegment(
-  seg: PrecomputedSegment,
-  fraction: number
-): { lng: number; lat: number; bearing: number } {
-  const clamped = Math.max(0, Math.min(1, fraction));
-  const { coords, cumDist, totalDist } = seg;
-
-  if (coords.length < 2 || totalDist <= 0.1) {
-    return { lng: coords[0][0], lat: coords[0][1], bearing: 0 };
-  }
-
-  const targetDist = clamped * totalDist;
-  for (let i = 1; i < coords.length; i++) {
-    if (cumDist[i] >= targetDist || i === coords.length - 1) {
-      const prevD = cumDist[i - 1];
-      const segD = Math.max(0.001, cumDist[i] - prevD);
-      const localT = Math.max(0, Math.min(1, (targetDist - prevD) / segD));
-      const [lng1, lat1] = coords[i - 1];
-      const [lng2, lat2] = coords[i];
-      return {
-        lng: lng1 + (lng2 - lng1) * localT,
-        lat: lat1 + (lat2 - lat1) * localT,
-        bearing: computeBearing(lng1, lat1, lng2, lat2),
-      };
-    }
-  }
-
-  const last = coords[coords.length - 1];
-  const prev = coords[coords.length - 2];
-  return {
-    lng: last[0],
-    lat: last[1],
-    bearing: computeBearing(prev[0], prev[1], last[0], last[1]),
-  };
-}
-
-function normalizeDaySec(sec: number): number {
-  return ((sec % DAY_SEC) + DAY_SEC) % DAY_SEC;
-}
-
 const DAY_OFFSETS = [-DAY_SEC, 0, DAY_SEC];
+
+function matchesServiceDay(
+  pattern: PrecomputedPattern,
+  dayType?: ServiceDayType
+): boolean {
+  if (!dayType || !pattern.serviceType || pattern.serviceType === "all") {
+    return true;
+  }
+  return pattern.serviceType === dayType;
+}
+
+export function isMetroOperating(nowSec?: number): boolean {
+  const sec = nowSec ?? getPortoDaySeconds();
+  return isMetroServiceOpen(sec);
+}
+
+export function getLocalDaySeconds(date: Date = new Date()): number {
+  return getPortoTimeInfo(date).daySeconds;
+}
 
 export function computeActiveTrains(
   nowSec: number,
-  visibleLines?: Set<LineId>
+  visibleLines?: Set<LineId>,
+  dayType?: ServiceDayType
 ): ActiveTrain[] {
   const nowNorm = normalizeDaySec(nowSec);
+  const effectiveDayType = dayType ?? getPortoTimeInfo().dayType;
   const active: ActiveTrain[] = [];
 
   for (const pattern of precomputedPatterns) {
     if (visibleLines && !visibleLines.has(pattern.lineId)) continue;
+    if (!matchesServiceDay(pattern, effectiveDayType)) continue;
 
-    const { arrivalOffsetsSec, dwellSec, stationIds, segments, totalDurationSec } =
-      pattern;
+    const {
+      arrivalOffsetsSec,
+      dwellSec,
+      stationIds,
+      segments,
+      totalDurationSec,
+      activeDeparturesSec,
+    } = pattern;
     const lastIdx = stationIds.length - 1;
 
     for (const dayOffset of DAY_OFFSETS) {
-      for (let dIdx = 0; dIdx < pattern.departuresSec.length; dIdx++) {
-        const depStart = pattern.departuresSec[dIdx] + dayOffset;
+      for (let dIdx = 0; dIdx < activeDeparturesSec.length; dIdx++) {
+        const depStart = activeDeparturesSec[dIdx] + dayOffset;
         const t = nowNorm - depStart;
         if (t < 0 || t >= totalDurationSec) continue;
 
@@ -269,7 +249,6 @@ export function computeActiveTrains(
           const arrI = arrivalOffsetsSec[i];
           const depI = arrI + dwellSec[i];
 
-          // Dwelling at station i
           if (t >= arrI && t <= depI) {
             const st = stationMap.get(stationIds[i]);
             if (!st) break;
@@ -305,13 +284,11 @@ export function computeActiveTrains(
             break;
           }
 
-          // Moving between station i and station i+1
           if (i < lastIdx) {
             const nextArr = arrivalOffsetsSec[i + 1];
             if (t > depI && t < nextArr) {
               const span = Math.max(1, nextArr - depI);
               const u = (t - depI) / span;
-              // Gentle acceleration and braking curve while keeping motion lively
               const eased =
                 0.35 * (0.5 - 0.5 * Math.cos(Math.PI * u)) + 0.65 * u;
               const interp = interpolateSegment(segments[i], eased);
@@ -353,16 +330,19 @@ export function getUpcomingDepartures(
   stationId: string,
   nowSec: number,
   visibleLines?: Set<LineId>,
-  maxPerDirection = 3
+  maxPerDirection = 3,
+  dayType?: ServiceDayType
 ): UpcomingDeparture[] {
   const nowNorm = normalizeDaySec(nowSec);
+  const effectiveDayType = dayType ?? getPortoTimeInfo().dayType;
   const grouped = new Map<string, UpcomingDeparture[]>();
 
   for (const pattern of precomputedPatterns) {
     if (visibleLines && !visibleLines.has(pattern.lineId)) continue;
+    if (!matchesServiceDay(pattern, effectiveDayType)) continue;
+
     const stIdx = pattern.stationIndexMap.get(stationId);
     if (stIdx === undefined) continue;
-    // Skip terminal arrival where train ends trip
     if (stIdx === pattern.stationIds.length - 1) continue;
 
     const arrOffset = pattern.arrivalOffsetsSec[stIdx];
@@ -371,13 +351,12 @@ export function getUpcomingDepartures(
     const list: UpcomingDeparture[] = [];
 
     for (const dayOffset of DAY_OFFSETS) {
-      for (let dIdx = 0; dIdx < pattern.departuresSec.length; dIdx++) {
-        const depStart = pattern.departuresSec[dIdx] + dayOffset;
+      for (let dIdx = 0; dIdx < pattern.activeDeparturesSec.length; dIdx++) {
+        const depStart = pattern.activeDeparturesSec[dIdx] + dayOffset;
         const arrTime = depStart + arrOffset;
         const depTime = depStart + depOffset;
         const eta = arrTime - nowNorm;
 
-        // Currently dwelling at station
         if (nowNorm >= arrTime && nowNorm <= depTime) {
           list.push({
             tripId: `${pattern.patternId}_${dIdx}`,
@@ -421,53 +400,6 @@ export function getUpcomingDepartures(
   return results;
 }
 
-export function normalizeSearchText(str: string): string {
-  return str
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
-
-export function getLocalDaySeconds(date: Date = new Date()): number {
-  return (
-    date.getHours() * 3600 +
-    date.getMinutes() * 60 +
-    date.getSeconds() +
-    date.getMilliseconds() / 1000
-  );
-}
-
-export function formatClock(sec: number): string {
-  const norm = Math.floor(normalizeDaySec(sec));
-  const h = Math.floor(norm / 3600);
-  const m = Math.floor((norm % 3600) / 60);
-  const s = norm % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
-
-export function formatClockShort(sec: number): string {
-  const norm = Math.floor(normalizeDaySec(sec));
-  const h = Math.floor(norm / 3600);
-  const m = Math.floor((norm % 3600) / 60);
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
-
-export function formatDistance(meters: number): string {
-  if (meters <= 0) return "0 m";
-  if (meters < 1000) return `${Math.round(meters / 10) * 10} m`;
-  return `${(meters / 1000).toFixed(1).replace(".", ",")} km`;
-}
-
-export function formatEta(sec: number): string {
-  if (sec <= 0) return "Agora";
-  if (sec < 60) return `${sec}s`;
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  if (m >= 10) return `${m} min`;
-  return s >= 15 ? `${m}m ${s}s` : `${m} min`;
-}
-
 export function getLineBounds(
   lineId: LineId
 ): [[number, number], [number, number]] | null {
@@ -496,7 +428,9 @@ export function getLineStationsForDirection(
   const line = lineMap.get(lineId);
   if (!line) return [];
   const ids = direction === 1 ? [...line.stationIds].reverse() : line.stationIds;
-  return ids.map((id) => stationMap.get(id)).filter((s): s is Station => Boolean(s));
+  return ids
+    .map((id) => stationMap.get(id))
+    .filter((s): s is Station => Boolean(s));
 }
 
 export function getTrainUpcomingStops(
@@ -536,4 +470,31 @@ export function getTrainUpcomingStops(
   }
 
   return results;
+}
+
+export function findNearbyMetroStations(
+  lng: number,
+  lat: number,
+  maxDistM = 250,
+  limit = 3
+): { station: Station; distanceM: number }[] {
+  const latPad = maxDistM / 111_000;
+  const lngPad = maxDistM / (111_000 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const hits: { station: Station; distanceM: number }[] = [];
+
+  for (const s of stations) {
+    if (
+      Math.abs(s.lat - lat) > latPad ||
+      Math.abs(s.lng - lng) > lngPad
+    ) {
+      continue;
+    }
+    const distanceM = Math.round(haversineMeters(lng, lat, s.lng, s.lat));
+    if (distanceM <= maxDistM) {
+      hits.push({ station: s, distanceM });
+    }
+  }
+
+  hits.sort((a, b) => a.distanceM - b.distanceM);
+  return hits.slice(0, limit);
 }

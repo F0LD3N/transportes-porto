@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Transportes do Porto — Live",
     short_name: "Transportes Porto",
     description:
-      "Metro do Porto & STCP em tempo real — mapa interativo 3D da Área Metropolitana do Porto.",
+      "Metro do Porto, STCP & UNIR em tempo real — mapa interativo 3D da Área Metropolitana do Porto.",
     start_url: "/",
     display: "standalone",
     background_color: "#f8fafc",

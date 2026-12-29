@@ -1,103 +1,23 @@
 import { NextResponse } from "next/server";
-import type {
-  RawLiveStcpVehicle,
-  StcpVehiclesApiResponse,
-} from "@/types/stcp";
+import { parseFiwareEntities, type FiwareEntity } from "@/lib/fiware-parser";
+import type { BusVehiclesApiResponse } from "@/types/bus";
 
 const FIWARE_URL =
   "https://broker.fiware.urbanplatform.portodigital.pt/v2/entities?type=Vehicle&limit=500";
 const CACHE_TTL_MS = 10_000;
+const STALE_FALLBACK_MAX_AGE_MS = 60_000;
+const ERROR_CACHE_TTL_MS = 5_000;
 const FETCH_TIMEOUT_MS = 5_000;
-const MAX_AGE_MS = 15 * 60 * 1000;
 
 let memoryCache: {
   expiresAt: number;
-  payload: StcpVehiclesApiResponse;
+  payload: BusVehiclesApiResponse;
 } | null = null;
 
-interface FiwareEntity {
-  id?: string;
-  annotations?: { value?: string[] };
-  bearing?: { value?: number };
-  heading?: { value?: number };
-  speed?: { value?: number };
-  fleetVehicleId?: { value?: string };
-  observationDateTime?: { value?: string };
-  location?: {
-    value?: {
-      type?: string;
-      coordinates?: [number, number];
-    };
-  };
-}
-
-function parseFiwareEntities(entities: FiwareEntity[]): RawLiveStcpVehicle[] {
-  const nowMs = Date.now();
-  const result: RawLiveStcpVehicle[] = [];
-
-  for (const e of entities) {
-    const coords = e.location?.value?.coordinates;
-    if (!coords || coords.length < 2) continue;
-    const lng = Number(coords[0]);
-    const lat = Number(coords[1]);
-    if (
-      Number.isNaN(lat) ||
-      Number.isNaN(lng) ||
-      lat < 41.0 ||
-      lat > 41.5 ||
-      lng < -8.85 ||
-      lng > -8.45
-    ) {
-      continue;
-    }
-
-    const observedAt = e.observationDateTime?.value;
-    if (observedAt) {
-      const obsMs = Date.parse(observedAt);
-      if (!Number.isNaN(obsMs) && nowMs - obsMs > MAX_AGE_MS) {
-        continue;
-      }
-    }
-
-    const annotations = e.annotations?.value ?? [];
-    let lineId = "";
-    let direction: 0 | 1 = 0;
-
-    for (const a of annotations) {
-      if (a.startsWith("stcp:route:")) {
-        lineId = a.slice("stcp:route:".length).trim().toUpperCase();
-      } else if (a.startsWith("stcp:sentido:")) {
-        direction = a.endsWith("1") ? 1 : 0;
-      }
-    }
-
-    if (!lineId) continue;
-
-    const rawBearing =
-      typeof e.bearing?.value === "number"
-        ? e.bearing.value
-        : typeof e.heading?.value === "number"
-          ? e.heading.value
-          : 0;
-
-    const speedMs = typeof e.speed?.value === "number" ? e.speed.value : 0;
-    const fleetId = String(e.fleetVehicleId?.value ?? e.id ?? lineId);
-
-    result.push({
-      id: String(e.id ?? `stcp_${lineId}_${fleetId}`),
-      fleetId,
-      lineId,
-      direction,
-      lat,
-      lng,
-      bearing: ((rawBearing % 360) + 360) % 360,
-      speedMs: Math.max(0, speedMs),
-      observedAt,
-    });
-  }
-
-  return result;
-}
+let lastGoodCache: {
+  fetchedAtMs: number;
+  payload: BusVehiclesApiResponse;
+} | null = null;
 
 export async function GET() {
   const now = Date.now();
@@ -128,38 +48,77 @@ export async function GET() {
       throw new Error("FIWARE payload is not an array");
     }
 
-    const vehicles = parseFiwareEntities(entities);
-    const payload: StcpVehiclesApiResponse = {
-      source: vehicles.length > 0 ? "live_gps" : "schedule_sim",
-      fetchedAt: new Date().toISOString(),
-      vehicles,
-    };
+    const vehicles = parseFiwareEntities(entities, now);
+    if (vehicles.length > 0) {
+      const payload: BusVehiclesApiResponse = {
+        source: "live_gps",
+        fetchedAt: new Date(now).toISOString(),
+        vehicles,
+      };
+      lastGoodCache = { fetchedAtMs: now, payload };
+      memoryCache = { expiresAt: now + CACHE_TTL_MS, payload };
 
-    memoryCache = {
-      expiresAt: now + CACHE_TTL_MS,
-      payload,
-    };
+      return NextResponse.json(payload, {
+        headers: {
+          "Cache-Control": "public, s-maxage=10, stale-while-revalidate=5",
+        },
+      });
+    }
 
-    return NextResponse.json(payload, {
+    // Empty live feed — reuse recent good snapshot before falling back to sim
+    if (
+      lastGoodCache &&
+      now - lastGoodCache.fetchedAtMs < STALE_FALLBACK_MAX_AGE_MS
+    ) {
+      const stalePayload: BusVehiclesApiResponse = {
+        ...lastGoodCache.payload,
+        stale: true,
+      };
+      memoryCache = { expiresAt: now + ERROR_CACHE_TTL_MS, payload: stalePayload };
+      return NextResponse.json(stalePayload, {
+        headers: {
+          "Cache-Control": "public, s-maxage=5, stale-while-revalidate=5",
+        },
+      });
+    }
+
+    const fallback: BusVehiclesApiResponse = {
+      source: "schedule_sim",
+      fetchedAt: new Date(now).toISOString(),
+      vehicles: [],
+    };
+    memoryCache = { expiresAt: now + ERROR_CACHE_TTL_MS, payload: fallback };
+    return NextResponse.json(fallback, {
       headers: {
-        "Cache-Control": "public, s-maxage=10, stale-while-revalidate=5",
+        "Cache-Control": "public, s-maxage=5, stale-while-revalidate=10",
       },
     });
   } catch {
-    const fallback: StcpVehiclesApiResponse = {
+    if (
+      lastGoodCache &&
+      now - lastGoodCache.fetchedAtMs < STALE_FALLBACK_MAX_AGE_MS
+    ) {
+      const stalePayload: BusVehiclesApiResponse = {
+        ...lastGoodCache.payload,
+        stale: true,
+      };
+      memoryCache = { expiresAt: now + ERROR_CACHE_TTL_MS, payload: stalePayload };
+      return NextResponse.json(stalePayload, {
+        headers: {
+          "Cache-Control": "public, s-maxage=5, stale-while-revalidate=5",
+        },
+      });
+    }
+
+    const fallback: BusVehiclesApiResponse = {
       source: "schedule_sim",
-      fetchedAt: new Date().toISOString(),
+      fetchedAt: new Date(now).toISOString(),
       vehicles: [],
     };
-
-    memoryCache = {
-      expiresAt: now + 10_000,
-      payload: fallback,
-    };
-
+    memoryCache = { expiresAt: now + ERROR_CACHE_TTL_MS, payload: fallback };
     return NextResponse.json(fallback, {
       headers: {
-        "Cache-Control": "public, s-maxage=10, stale-while-revalidate=20",
+        "Cache-Control": "public, s-maxage=5, stale-while-revalidate=10",
       },
     });
   } finally {

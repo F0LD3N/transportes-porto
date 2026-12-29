@@ -1,31 +1,57 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, Info, OctagonAlert, X } from "lucide-react";
-import alertsRaw from "@/data/alerts.json";
-import type { TransitMode } from "@/types/stcp";
+import type { TransitMode } from "@/types/bus";
 
 export interface ServiceAlert {
   id: string;
-  mode: "metro" | "stcp" | "all";
+  mode: "metro" | "stcp" | "unir" | "all";
   severity?: "info" | "warning" | "critical";
   title: string;
   message: string;
   lines?: string[];
 }
 
-const ALL_ALERTS = alertsRaw as ServiceAlert[];
+const DISMISS_STORAGE_KEY = "transportes_porto_dismissed_alerts_v1";
 
 interface ServiceAlertBannerProps {
   mode: TransitMode;
 }
 
 export default function ServiceAlertBanner({ mode }: ServiceAlertBannerProps) {
+  const [alerts, setAlerts] = useState<ServiceAlert[]>([]);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(
     () => new Set()
   );
 
-  const visibleAlerts = ALL_ALERTS.filter(
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/alerts")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data: ServiceAlert[]) => {
+        if (cancelled) return;
+        try {
+          const saved = sessionStorage.getItem(DISMISS_STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved) as string[];
+            if (Array.isArray(parsed)) setDismissedIds(new Set(parsed));
+          }
+        } catch {
+          // Ignore sessionStorage errors
+        }
+        if (Array.isArray(data)) setAlerts(data);
+      })
+      .catch(() => {
+        // Silent fallback: no banner
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const visibleAlerts = alerts.filter(
     (alert) =>
       (alert.mode === "all" || alert.mode === mode) &&
       !dismissedIds.has(alert.id)
@@ -40,31 +66,36 @@ export default function ServiceAlertBanner({ mode }: ServiceAlertBannerProps) {
     severity === "critical"
       ? {
           container:
-            "border-red-200/90 bg-red-50/95 text-red-900 shadow-red-950/10",
-          icon: <OctagonAlert className="h-4 w-4 shrink-0 text-red-600" />,
+            "border-red-200/90 bg-red-50/95 text-red-900 shadow-red-950/10 dark:border-red-800/80 dark:bg-red-950/90 dark:text-red-100",
+          icon: <OctagonAlert className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />,
           badge: "bg-red-600 text-white",
-          close: "text-red-700 hover:bg-red-100",
+          close: "text-red-700 hover:bg-red-100 dark:text-red-300 dark:hover:bg-red-900/60",
         }
       : severity === "info"
         ? {
             container:
-              "border-sky-200/90 bg-sky-50/95 text-sky-950 shadow-sky-950/10",
-            icon: <Info className="h-4 w-4 shrink-0 text-sky-600" />,
+              "border-sky-200/90 bg-sky-50/95 text-sky-950 shadow-sky-950/10 dark:border-sky-800/80 dark:bg-sky-950/90 dark:text-sky-100",
+            icon: <Info className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />,
             badge: "bg-sky-600 text-white",
-            close: "text-sky-700 hover:bg-sky-100",
+            close: "text-sky-700 hover:bg-sky-100 dark:text-sky-300 dark:hover:bg-sky-900/60",
           }
         : {
             container:
-              "border-amber-200/90 bg-amber-50/95 text-amber-950 shadow-amber-950/10",
-            icon: <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />,
+              "border-amber-200/90 bg-amber-50/95 text-amber-950 shadow-amber-950/10 dark:border-amber-800/80 dark:bg-amber-950/90 dark:text-amber-100",
+            icon: <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />,
             badge: "bg-amber-600 text-white",
-            close: "text-amber-700 hover:bg-amber-100",
+            close: "text-amber-700 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-900/60",
           };
 
   const handleDismiss = () => {
     setDismissedIds((prev) => {
       const next = new Set(prev);
       next.add(alert.id);
+      try {
+        sessionStorage.setItem(DISMISS_STORAGE_KEY, JSON.stringify([...next]));
+      } catch {
+        // Ignore sessionStorage errors
+      }
       return next;
     });
   };
