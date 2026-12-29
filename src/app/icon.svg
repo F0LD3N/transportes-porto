@@ -1,21 +1,13 @@
-<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="64" height="64" rx="16" fill="#0F172A" />
-  <rect
-    x="1.5"
-    y="1.5"
-    width="61"
-    height="61"
-    rx="14.5"
-    stroke="#38BDF8"
-    stroke-opacity="0.55"
-    stroke-width="2.5"
-  />
-  <path
-    d="M16 46V19.5C16 18.6716 16.6716 18 17.5 18H21.2C21.8414 18 22.4119 18.4075 22.6194 19.0145L32 37.8L41.3806 19.0145C41.5881 18.4075 42.1586 18 42.8 18H46.5C47.3284 18 48 18.6716 48 19.5V46"
-    stroke="#FFFFFF"
-    stroke-width="6.2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-  <circle cx="32" cy="46.5" r="3.5" fill="#38BDF8" />
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generator: Adobe Illustrator 19.2.1, SVG Export Plug-In . SVG Version: 6.00 Build 0)  -->
+<svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px"
+	 viewBox="0 0 104 104" style="enable-background:new 0 0 104 104;" xml:space="preserve">
+<style type="text/css">
+	.st0{fill-rule:evenodd;clip-rule:evenodd;fill:#00305F;}
+</style>
+<path class="st0" d="M2,52C2,24.4,24.4,2,52,2c27.6,0,50,22.4,50,50c0,27.6-22.4,50-50,50C24.4,102,2,79.6,2,52z M9.7,52
+	C9.7,28.6,28.6,9.7,52,9.7c23.4,0,42.3,18.9,42.3,42.3c0,23.4-18.9,42.3-42.3,42.3C28.6,94.3,9.7,75.4,9.7,52z M71.2,46.9
+	c0-2.1-1.7-3.8-3.8-3.8c-2.1,0-3.8,1.7-3.8,3.8l0,6.4c0,6.4-5.2,11.5-11.5,11.5c-6.4,0-11.5-5.2-11.5-11.5l0-6.4
+	c0-2.1-1.7-3.8-3.8-3.8c-2.1,0-3.8,1.7-3.8,3.8l0,16.7h-7.7V46.9c0-6.4,5.2-11.5,11.5-11.5c6.4,0,11.5,5.2,11.5,11.5v6.4
+	c0,2.1,1.7,3.8,3.8,3.8c2.1,0,3.8-1.7,3.8-3.8v-6.4c0-6.4,5.2-11.5,11.5-11.5c6.4,0,11.5,5.2,11.5,11.5v16.7h-7.7L71.2,46.9z"/>
 </svg>

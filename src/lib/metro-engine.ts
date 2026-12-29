@@ -300,6 +300,7 @@ export function computeActiveTrains(
               toStationName: i < lastIdx ? nextSt.name : st.name,
               segmentProgress: i < lastIdx ? 0 : 1,
               etaNextSec: Math.max(0, Math.ceil(depI - t)),
+              distanceToNextM: 0,
             });
             break;
           }
@@ -332,6 +333,10 @@ export function computeActiveTrains(
                 toStationName: toSt?.name ?? stationIds[i + 1],
                 segmentProgress: u,
                 etaNextSec: Math.max(1, Math.ceil(nextArr - t)),
+                distanceToNextM: Math.max(
+                  10,
+                  Math.round(segments[i].totalDist * (1 - eased))
+                ),
               });
               break;
             }
@@ -439,6 +444,19 @@ export function formatClock(sec: number): string {
   const m = Math.floor((norm % 3600) / 60);
   const s = norm % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+export function formatClockShort(sec: number): string {
+  const norm = Math.floor(normalizeDaySec(sec));
+  const h = Math.floor(norm / 3600);
+  const m = Math.floor((norm % 3600) / 60);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+export function formatDistance(meters: number): string {
+  if (meters <= 0) return "0 m";
+  if (meters < 1000) return `${Math.round(meters / 10) * 10} m`;
+  return `${(meters / 1000).toFixed(1).replace(".", ",")} km`;
 }
 
 export function formatEta(sec: number): string {

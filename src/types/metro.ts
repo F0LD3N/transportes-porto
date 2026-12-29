@@ -50,6 +50,7 @@ export interface ActiveTrain {
   toStationName: string;
   segmentProgress: number;
   etaNextSec: number;
+  distanceToNextM: number;
 }
 
 export interface UpcomingDeparture {
