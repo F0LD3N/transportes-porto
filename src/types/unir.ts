@@ -10,7 +10,7 @@ export const UNIR_GROUPS: UnirGroupMeta[] = [
   {
     id: "lote1",
     label: "Lote 1 — Matosinhos · Maia · Trofa",
-    shortLabel: "Lote 1",
+    shortLabel: "Matosinhos · Maia · Trofa",
     color: "#009B77",
     textColor: "#FFFFFF",
     lineIds: [],
@@ -18,7 +18,7 @@ export const UNIR_GROUPS: UnirGroupMeta[] = [
   {
     id: "lote2",
     label: "Lote 2 — Santo Tirso · Valongo · Gondomar · Paredes",
-    shortLabel: "Lote 2",
+    shortLabel: "Valongo · Gondomar · S. Tirso",
     color: "#0284C7",
     textColor: "#FFFFFF",
     lineIds: [],
@@ -26,7 +26,7 @@ export const UNIR_GROUPS: UnirGroupMeta[] = [
   {
     id: "lote3",
     label: "Lote 3 — Póvoa de Varzim · Vila do Conde",
-    shortLabel: "Lote 3",
+    shortLabel: "Póvoa · Vila do Conde",
     color: "#2563EB",
     textColor: "#FFFFFF",
     lineIds: [],
@@ -34,7 +34,7 @@ export const UNIR_GROUPS: UnirGroupMeta[] = [
   {
     id: "lote4",
     label: "Lote 4 — Vila Nova de Gaia · Espinho",
-    shortLabel: "Lote 4",
+    shortLabel: "Gaia · Espinho",
     color: "#D97706",
     textColor: "#FFFFFF",
     lineIds: [],
@@ -42,7 +42,7 @@ export const UNIR_GROUPS: UnirGroupMeta[] = [
   {
     id: "lote5",
     label: "Lote 5 — Feira · S.J. Madeira · O. Azeméis · V. Cambra · Arouca",
-    shortLabel: "Lote 5",
+    shortLabel: "Feira · S.J. Madeira · Arouca",
     color: "#7C3AED",
     textColor: "#FFFFFF",
     lineIds: [],

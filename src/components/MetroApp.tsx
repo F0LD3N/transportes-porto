@@ -240,10 +240,7 @@ export default function MetroApp() {
 
       try {
         const storedTheme = localStorage.getItem(THEME_KEY);
-        const preferredDark =
-          storedTheme === "dark" ||
-          (!storedTheme &&
-            window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+        const preferredDark = storedTheme === "dark";
         if (preferredDark) {
           setTheme("dark");
           document.documentElement.classList.add("dark");

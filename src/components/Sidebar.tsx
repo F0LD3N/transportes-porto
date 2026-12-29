@@ -1,6 +1,14 @@
 "use client";
 
-import { useMemo, useState, type RefObject } from "react";
+import {
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type RefObject,
+  type WheelEvent,
+} from "react";
 import Image from "next/image";
 import {
   ChevronDown,
@@ -184,6 +192,93 @@ export default function Sidebar({
     null
   );
   const [unirLotFilter, setUnirLotFilter] = useState("");
+  const chipsScrollRef = useRef<HTMLDivElement | null>(null);
+  const chipsDragRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    startX: number;
+    startScrollLeft: number;
+    dragged: boolean;
+  }>({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startScrollLeft: 0,
+    dragged: false,
+  });
+  const [isDraggingChips, setIsDraggingChips] = useState(false);
+
+  const handleChipsPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "touch" || e.button !== 0) return;
+    const el = chipsScrollRef.current;
+    if (!el) return;
+    chipsDragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+      dragged: false,
+    };
+  };
+
+  const handleChipsPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const drag = chipsDragRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+    const el = chipsScrollRef.current;
+    if (!el) return;
+    const dx = e.clientX - drag.startX;
+    if (!drag.dragged && Math.abs(dx) > 4) {
+      drag.dragged = true;
+      setIsDraggingChips(true);
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture errors
+      }
+    }
+    if (drag.dragged) {
+      el.scrollLeft = drag.startScrollLeft - dx;
+    }
+  };
+
+  const endChipsDrag = (e: PointerEvent<HTMLDivElement>) => {
+    const drag = chipsDragRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+    const el = chipsScrollRef.current;
+    if (el && drag.dragged) {
+      try {
+        if (el.hasPointerCapture(e.pointerId)) {
+          el.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore capture release errors
+      }
+    }
+    drag.active = false;
+    drag.pointerId = null;
+    setIsDraggingChips(false);
+    if (drag.dragged) {
+      window.setTimeout(() => {
+        chipsDragRef.current.dragged = false;
+      }, 0);
+    }
+  };
+
+  const handleChipsClickCapture = (e: MouseEvent<HTMLDivElement>) => {
+    if (chipsDragRef.current.dragged) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
+  const handleChipsWheel = (e: WheelEvent<HTMLDivElement>) => {
+    const el = chipsScrollRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      el.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }
+  };
 
   const allMetroVisible = visibleLines.size === lines.length;
   const stcpTotalLines = stcpNetwork?.lines.length ?? 0;
@@ -680,7 +775,18 @@ export default function Sidebar({
 
           {/* Mobile quick horizontal chips when collapsed */}
           {!mobileOpen && (
-            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-black/5 px-3 py-2 md:hidden dark:border-white/10">
+            <div
+              ref={chipsScrollRef}
+              onPointerDown={handleChipsPointerDown}
+              onPointerMove={handleChipsPointerMove}
+              onPointerUp={endChipsDrag}
+              onPointerCancel={endChipsDrag}
+              onClickCapture={handleChipsClickCapture}
+              onWheel={handleChipsWheel}
+              className={`no-scrollbar flex select-none touch-pan-x items-center gap-1.5 overflow-x-auto border-t border-black/5 px-3 py-2 md:hidden dark:border-white/10 ${
+                isDraggingChips ? "cursor-grabbing" : "cursor-grab"
+              }`}
+            >
               {mode === "metro"
                 ? lines.map((line) => {
                     const active = visibleLines.has(line.id);
@@ -745,10 +851,11 @@ export default function Sidebar({
                           type="button"
                           disabled={grpLines.length === 0}
                           onClick={() => onSelectUnirGroup(group.id)}
-                          className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-all active:scale-95 disabled:opacity-45 ${
+                          title={group.label}
+                          className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-all active:scale-95 disabled:opacity-45 ${
                             isAny
                               ? "shadow-xs"
-                              : "bg-slate-100/80 text-slate-500 opacity-85 dark:bg-slate-800 dark:text-slate-300"
+                              : "bg-slate-100/80 text-slate-600 opacity-90 dark:bg-slate-800 dark:text-slate-200"
                           }`}
                           style={
                             isAny
@@ -759,6 +866,14 @@ export default function Sidebar({
                               : undefined
                           }
                         >
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{
+                              backgroundColor: isAny
+                                ? group.textColor
+                                : group.color,
+                            }}
+                          />
                           <span>{group.shortLabel}</span>
                         </button>
                       );
