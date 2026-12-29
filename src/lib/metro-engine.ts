@@ -13,7 +13,7 @@ import type {
 export const PORTO_CENTER: { lng: number; lat: number; zoom: number } = {
   lng: -8.6291,
   lat: 41.1579,
-  zoom: 12,
+  zoom: 12.9,
 };
 
 /** Navigable bounds covering the entire Metro do Porto network [SW, NE] in [lng, lat] */

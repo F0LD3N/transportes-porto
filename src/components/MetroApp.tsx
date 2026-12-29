@@ -134,7 +134,7 @@ export default function MetroApp() {
   }, []);
 
   const handleCenterPorto = useCallback(() => {
-    triggerFlyTo(PORTO_CENTER.lng, PORTO_CENTER.lat, 12.2);
+    triggerFlyTo(PORTO_CENTER.lng, PORTO_CENTER.lat, PORTO_CENTER.zoom);
   }, [triggerFlyTo]);
 
   const handleCenterOn = useCallback(

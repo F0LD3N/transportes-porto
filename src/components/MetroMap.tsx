@@ -251,9 +251,9 @@ export default function MetroMap({
       container: containerRef.current,
       style: OPENFREEMAP_LIGHT_STYLE,
       center: [PORTO_CENTER.lng, PORTO_CENTER.lat],
-      zoom: 12.2,
+      zoom: PORTO_CENTER.zoom,
       pitch: 56,
-      bearing: -18,
+      bearing: -15,
       minZoom: 10.5,
       maxZoom: 16.5,
       maxBounds: PORTO_MAX_BOUNDS,
@@ -344,10 +344,10 @@ export default function MetroMap({
           }
 
           const zoom = map.getZoom();
-          // Subtle zoom-adaptive visual scale so 3D trains stay sleek up close and legible from afar
+          // Visual scale (~2.2x larger) so 5-carriage 3D trains stay crisp and legible at medium zoom
           const visualScale = Math.max(
-            1.25,
-            Math.min(3.1, Math.pow(2, (14.4 - zoom) * 0.42))
+            2.3,
+            Math.min(6.2, Math.pow(2, (15.6 - zoom) * 0.45) * 1.35)
           );
 
           const trains = activeTrainsRef.current;
@@ -503,6 +503,28 @@ export default function MetroMap({
     const ensureMetroLayers = () => {
       clearFallbackTimer();
 
+      // Declutter Positron basemap: hide road/highway/shield labels, soften water & 2D buildings
+      const styleLayers = map.getStyle()?.layers ?? [];
+      for (const layer of styleLayers) {
+        const sourceLayer =
+          "source-layer" in layer ? String(layer["source-layer"] ?? "") : "";
+        if (
+          layer.type === "symbol" &&
+          (sourceLayer === "transportation_name" ||
+            /highway-name|highway-shield|road_shield/i.test(layer.id))
+        ) {
+          map.setLayoutProperty(layer.id, "visibility", "none");
+        } else if (layer.id === "water" && layer.type === "fill") {
+          map.setPaintProperty(layer.id, "fill-color", "#bdd2de");
+        } else if (layer.id === "waterway" && layer.type === "line") {
+          map.setPaintProperty(layer.id, "line-color", "#bdd2de");
+        } else if (layer.id === "building" && layer.type === "fill") {
+          map.setPaintProperty(layer.id, "fill-color", "#e9eef4");
+          map.setPaintProperty(layer.id, "fill-opacity", 0.55);
+          map.setPaintProperty(layer.id, "fill-outline-color", "#e2e8f0");
+        }
+      }
+
       for (const line of lines) {
         const badgeId = `train-badge-${line.id}`;
         if (!map.hasImage(badgeId)) {
@@ -526,7 +548,7 @@ export default function MetroMap({
           "source-layer": "building",
           minzoom: 13,
           paint: {
-            "fill-extrusion-color": "#dce2ea",
+            "fill-extrusion-color": "#e2e8f0",
             "fill-extrusion-height": [
               "coalesce",
               ["get", "render_height"],
@@ -544,9 +566,9 @@ export default function MetroMap({
               13,
               0,
               14,
-              0.52,
+              0.55,
               16,
-              0.66,
+              0.62,
             ],
           },
         });
@@ -578,8 +600,18 @@ export default function MetroMap({
           },
           paint: {
             "line-color": "#334155",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5.2, 14, 9.2],
-            "line-opacity": 0.85,
+            "line-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              10,
+              6.2,
+              13,
+              9.8,
+              16,
+              14,
+            ],
+            "line-opacity": 0.9,
             "line-offset": ["get", "offset"],
           },
         });
@@ -598,8 +630,18 @@ export default function MetroMap({
           },
           paint: {
             "line-color": ["get", "color"],
-            "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2.8, 14, 5.2],
-            "line-opacity": 0.98,
+            "line-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              10,
+              3.4,
+              13,
+              5.8,
+              16,
+              8.2,
+            ],
+            "line-opacity": 1,
             "line-offset": ["get", "offset"],
           },
         });
@@ -768,13 +810,13 @@ export default function MetroMap({
               ["linear"],
               ["zoom"],
               10,
-              0.56,
+              0.64,
               13,
-              0.68,
+              0.78,
               16,
-              0.82,
+              0.92,
             ],
-            "icon-offset": [0, -18],
+            "icon-offset": [0, -24],
             "icon-rotation-alignment": "viewport",
             "icon-pitch-alignment": "viewport",
             "icon-allow-overlap": true,
@@ -922,8 +964,8 @@ export default function MetroMap({
       return;
     }
     map.easeTo({
-      pitch: is3D ? 58 : 0,
-      bearing: is3D ? -18 : 0,
+      pitch: is3D ? 56 : 0,
+      bearing: is3D ? -15 : 0,
       duration: 650,
       essential: true,
     });
@@ -996,7 +1038,7 @@ export default function MetroMap({
       center: [flyToRequest.lng, flyToRequest.lat],
       zoom: flyToRequest.zoom,
       pitch: is3D ? 56 : 0,
-      bearing: is3D ? -18 : 0,
+      bearing: is3D ? -15 : 0,
       speed: 1.35,
       curve: 1.25,
       essential: true,
@@ -1030,7 +1072,7 @@ export default function MetroMap({
           className="pointer-events-none absolute z-20 flex -translate-x-1/2 -translate-y-full items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md"
           style={{
             left: floatingTrainLabel.x,
-            top: floatingTrainLabel.y - 30,
+            top: floatingTrainLabel.y - 36,
           }}
         >
           <span
