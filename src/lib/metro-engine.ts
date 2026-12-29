@@ -11,9 +11,9 @@ import type {
 } from "@/types/metro";
 
 export const PORTO_CENTER: { lng: number; lat: number; zoom: number } = {
-  lng: -8.611,
-  lat: 41.158,
-  zoom: 12.1,
+  lng: -8.6291,
+  lat: 41.1579,
+  zoom: 12,
 };
 
 export const stations: Station[] = stationsRaw as Station[];

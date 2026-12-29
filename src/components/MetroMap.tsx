@@ -36,29 +36,38 @@ interface MetroMapProps {
   onTick: (simSec: number, trains: ActiveTrain[]) => void;
 }
 
-const DARK_STYLE: StyleSpecification = {
+const OPENFREEMAP_DARK_STYLE = "https://tiles.openfreemap.org/styles/dark";
+
+const FALLBACK_DARK_STYLE: StyleSpecification = {
   version: 8,
   sources: {
-    "carto-dark": {
+    "osm-raster": {
       type: "raster",
-      tiles: [
-        "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-        "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-        "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-        "https://d.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-      ],
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
       tileSize: 256,
       attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>',
+        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors',
     },
   },
   layers: [
     {
-      id: "carto-dark-layer",
+      id: "dark-background",
+      type: "background",
+      paint: {
+        "background-color": "#09090b",
+      },
+    },
+    {
+      id: "osm-raster-layer",
       type: "raster",
-      source: "carto-dark",
+      source: "osm-raster",
       minzoom: 0,
       maxzoom: 19,
+      paint: {
+        "raster-saturation": -0.9,
+        "raster-brightness-max": 0.32,
+        "raster-contrast": 0.25,
+      },
     },
   ],
 };
@@ -285,7 +294,7 @@ export default function MetroMap({
 
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: DARK_STYLE,
+      style: OPENFREEMAP_DARK_STYLE,
       center: [PORTO_CENTER.lng, PORTO_CENTER.lat],
       zoom: PORTO_CENTER.zoom,
       minZoom: 9.5,
@@ -303,8 +312,29 @@ export default function MetroMap({
     mapRef.current = map;
 
     let rafId = 0;
+    let rafStarted = false;
+    let fallbackApplied = false;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     let lastFrameMs = performance.now();
     let lastReactTickMs = 0;
+
+    const clearFallbackTimer = () => {
+      if (fallbackTimer !== null) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+
+    const applyFallbackStyle = () => {
+      if (fallbackApplied || loadedRef.current) return;
+      fallbackApplied = true;
+      clearFallbackTimer();
+      try {
+        map.setStyle(FALLBACK_DARK_STYLE);
+      } catch {
+        // Ignore if map was already removed
+      }
+    };
 
     const animate = (nowMs: number) => {
       const deltaMs = Math.min(100, Math.max(0, nowMs - lastFrameMs));
@@ -333,7 +363,9 @@ export default function MetroMap({
       rafId = requestAnimationFrame(animate);
     };
 
-    map.on("load", () => {
+    const ensureMetroLayers = () => {
+      clearFallbackTimer();
+
       for (const line of lines) {
         const badgeId = `train-badge-${line.id}`;
         if (!map.hasImage(badgeId)) {
@@ -357,192 +389,259 @@ export default function MetroMap({
         ["literal", [...visibleLinesRef.current]],
       ];
 
-      map.addSource("metro-lines", {
-        type: "geojson",
-        data: buildLinesGeoJson(),
-      });
+      if (!map.getSource("metro-lines")) {
+        map.addSource("metro-lines", {
+          type: "geojson",
+          data: buildLinesGeoJson(),
+        });
+      }
 
-      map.addLayer({
-        id: "metro-lines-glow",
-        type: "line",
-        source: "metro-lines",
-        filter: activeFilter,
-        layout: {
-          "line-join": "round",
-          "line-cap": "round",
-        },
-        paint: {
-          "line-color": ["get", "color"],
-          "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5, 14, 12],
-          "line-opacity": 0.22,
-          "line-blur": 4,
-          "line-offset": ["get", "offset"],
-        },
-      });
+      if (!map.getLayer("metro-lines-glow")) {
+        map.addLayer({
+          id: "metro-lines-glow",
+          type: "line",
+          source: "metro-lines",
+          filter: activeFilter,
+          layout: {
+            "line-join": "round",
+            "line-cap": "round",
+          },
+          paint: {
+            "line-color": ["get", "color"],
+            "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5, 14, 12],
+            "line-opacity": 0.22,
+            "line-blur": 4,
+            "line-offset": ["get", "offset"],
+          },
+        });
+      }
 
-      map.addLayer({
-        id: "metro-lines-core",
-        type: "line",
-        source: "metro-lines",
-        filter: activeFilter,
-        layout: {
-          "line-join": "round",
-          "line-cap": "round",
-        },
-        paint: {
-          "line-color": ["get", "color"],
-          "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2.2, 14, 4.2],
-          "line-opacity": 0.92,
-          "line-offset": ["get", "offset"],
-        },
-      });
+      if (!map.getLayer("metro-lines-core")) {
+        map.addLayer({
+          id: "metro-lines-core",
+          type: "line",
+          source: "metro-lines",
+          filter: activeFilter,
+          layout: {
+            "line-join": "round",
+            "line-cap": "round",
+          },
+          paint: {
+            "line-color": ["get", "color"],
+            "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2.2, 14, 4.2],
+            "line-opacity": 0.92,
+            "line-offset": ["get", "offset"],
+          },
+        });
+      }
 
-      map.addSource("metro-stations", {
-        type: "geojson",
-        data: buildStationsGeoJson(visibleLinesRef.current),
-      });
+      if (!map.getSource("metro-stations")) {
+        map.addSource("metro-stations", {
+          type: "geojson",
+          data: buildStationsGeoJson(visibleLinesRef.current),
+        });
+      }
 
       // Invisible enlarged hit target for comfortable mobile touch
-      map.addLayer({
-        id: "metro-stations-hit",
-        type: "circle",
-        source: "metro-stations",
-        paint: {
-          "circle-radius": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            10,
-            16,
-            14,
-            22,
-          ],
-          "circle-color": "#000000",
-          "circle-opacity": 0.01,
-        },
-      });
+      if (!map.getLayer("metro-stations-hit")) {
+        map.addLayer({
+          id: "metro-stations-hit",
+          type: "circle",
+          source: "metro-stations",
+          paint: {
+            "circle-radius": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              10,
+              16,
+              14,
+              22,
+            ],
+            "circle-color": "#000000",
+            "circle-opacity": 0.01,
+          },
+        });
+      }
 
-      map.addLayer({
-        id: "metro-stations-selected",
-        type: "circle",
-        source: "metro-stations",
-        filter: ["==", ["get", "id"], selectedStationRef.current ?? ""],
-        paint: {
-          "circle-radius": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            10,
-            12,
-            14,
-            17,
-          ],
-          "circle-color": "#38bdf8",
-          "circle-opacity": 0.28,
-          "circle-stroke-width": 2.5,
-          "circle-stroke-color": "#FFFFFF",
-        },
-      });
+      if (!map.getLayer("metro-stations-selected")) {
+        map.addLayer({
+          id: "metro-stations-selected",
+          type: "circle",
+          source: "metro-stations",
+          filter: ["==", ["get", "id"], selectedStationRef.current ?? ""],
+          paint: {
+            "circle-radius": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              10,
+              12,
+              14,
+              17,
+            ],
+            "circle-color": "#38bdf8",
+            "circle-opacity": 0.28,
+            "circle-stroke-width": 2.5,
+            "circle-stroke-color": "#FFFFFF",
+          },
+        });
+      }
 
-      map.addLayer({
-        id: "metro-stations-outer",
-        type: "circle",
-        source: "metro-stations",
-        paint: {
-          "circle-radius": [
-            "case",
-            ["==", ["get", "isHub"], 1],
-            ["interpolate", ["linear"], ["zoom"], 10, 4.8, 14, 7.5],
-            ["interpolate", ["linear"], ["zoom"], 10, 3.2, 14, 5.2],
-          ],
-          "circle-color": "#FFFFFF",
-          "circle-stroke-width": 1.6,
-          "circle-stroke-color": "#09090b",
-        },
-      });
+      if (!map.getLayer("metro-stations-outer")) {
+        map.addLayer({
+          id: "metro-stations-outer",
+          type: "circle",
+          source: "metro-stations",
+          paint: {
+            "circle-radius": [
+              "case",
+              ["==", ["get", "isHub"], 1],
+              ["interpolate", ["linear"], ["zoom"], 10, 4.8, 14, 7.5],
+              ["interpolate", ["linear"], ["zoom"], 10, 3.2, 14, 5.2],
+            ],
+            "circle-color": "#FFFFFF",
+            "circle-stroke-width": 1.6,
+            "circle-stroke-color": "#09090b",
+          },
+        });
+      }
 
-      map.addLayer({
-        id: "metro-stations-inner",
-        type: "circle",
-        source: "metro-stations",
-        paint: {
-          "circle-radius": [
-            "case",
-            ["==", ["get", "isHub"], 1],
-            ["interpolate", ["linear"], ["zoom"], 10, 2.5, 14, 4.2],
-            ["interpolate", ["linear"], ["zoom"], 10, 1.5, 14, 2.7],
-          ],
-          "circle-color": ["get", "color"],
-        },
-      });
+      if (!map.getLayer("metro-stations-inner")) {
+        map.addLayer({
+          id: "metro-stations-inner",
+          type: "circle",
+          source: "metro-stations",
+          paint: {
+            "circle-radius": [
+              "case",
+              ["==", ["get", "isHub"], 1],
+              ["interpolate", ["linear"], ["zoom"], 10, 2.5, 14, 4.2],
+              ["interpolate", ["linear"], ["zoom"], 10, 1.5, 14, 2.7],
+            ],
+            "circle-color": ["get", "color"],
+          },
+        });
+      }
 
       // Trains source & layers
       const initialTrains = computeActiveTrains(
         simSecRef.current,
         visibleLinesRef.current
       );
-      map.addSource("metro-trains", {
-        type: "geojson",
-        data: buildTrainsGeoJson(initialTrains),
-      });
+      if (!map.getSource("metro-trains")) {
+        map.addSource("metro-trains", {
+          type: "geojson",
+          data: buildTrainsGeoJson(initialTrains),
+        });
+      }
 
-      map.addLayer({
-        id: "metro-trains-hit",
-        type: "circle",
-        source: "metro-trains",
-        paint: {
-          "circle-radius": 24,
-          "circle-color": "#000000",
-          "circle-opacity": 0.01,
-        },
-      });
+      if (!map.getLayer("metro-trains-hit")) {
+        map.addLayer({
+          id: "metro-trains-hit",
+          type: "circle",
+          source: "metro-trains",
+          paint: {
+            "circle-radius": 24,
+            "circle-color": "#000000",
+            "circle-opacity": 0.01,
+          },
+        });
+      }
 
-      map.addLayer({
-        id: "metro-trains-selected",
-        type: "circle",
-        source: "metro-trains",
-        filter: ["==", ["get", "tripId"], selectedTrainRef.current ?? ""],
-        paint: {
-          "circle-radius": 22,
-          "circle-color": ["get", "color"],
-          "circle-opacity": 0.3,
-          "circle-stroke-width": 2.5,
-          "circle-stroke-color": "#FFFFFF",
-        },
-      });
+      if (!map.getLayer("metro-trains-selected")) {
+        map.addLayer({
+          id: "metro-trains-selected",
+          type: "circle",
+          source: "metro-trains",
+          filter: ["==", ["get", "tripId"], selectedTrainRef.current ?? ""],
+          paint: {
+            "circle-radius": 22,
+            "circle-color": ["get", "color"],
+            "circle-opacity": 0.3,
+            "circle-stroke-width": 2.5,
+            "circle-stroke-color": "#FFFFFF",
+          },
+        });
+      }
 
-      map.addLayer({
-        id: "metro-trains-arrow",
-        type: "symbol",
-        source: "metro-trains",
-        layout: {
-          "icon-image": ["get", "arrowIcon"],
-          "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.78, 14, 1.05],
-          "icon-rotate": ["get", "bearing"],
-          "icon-rotation-alignment": "map",
-          "icon-allow-overlap": true,
-          "icon-ignore-placement": true,
-        },
-      });
+      if (!map.getLayer("metro-trains-arrow")) {
+        map.addLayer({
+          id: "metro-trains-arrow",
+          type: "symbol",
+          source: "metro-trains",
+          layout: {
+            "icon-image": ["get", "arrowIcon"],
+            "icon-size": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              10,
+              0.78,
+              14,
+              1.05,
+            ],
+            "icon-rotate": ["get", "bearing"],
+            "icon-rotation-alignment": "map",
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true,
+          },
+        });
+      }
 
-      map.addLayer({
-        id: "metro-trains-badge",
-        type: "symbol",
-        source: "metro-trains",
-        layout: {
-          "icon-image": ["get", "badgeIcon"],
-          "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.72, 14, 0.96],
-          "icon-rotation-alignment": "viewport",
-          "icon-allow-overlap": true,
-          "icon-ignore-placement": true,
-        },
-      });
+      if (!map.getLayer("metro-trains-badge")) {
+        map.addLayer({
+          id: "metro-trains-badge",
+          type: "symbol",
+          source: "metro-trains",
+          layout: {
+            "icon-image": ["get", "badgeIcon"],
+            "icon-size": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              10,
+              0.72,
+              14,
+              0.96,
+            ],
+            "icon-rotation-alignment": "viewport",
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true,
+          },
+        });
+      }
 
       loadedRef.current = true;
       onTickRef.current(simSecRef.current, initialTrains);
-      lastFrameMs = performance.now();
-      rafId = requestAnimationFrame(animate);
-    });
+
+      if (!rafStarted) {
+        rafStarted = true;
+        lastFrameMs = performance.now();
+        rafId = requestAnimationFrame(animate);
+      }
+    };
+
+    const handleStyleLoad = () => {
+      ensureMetroLayers();
+    };
+
+    const handleMapError = () => {
+      if (!loadedRef.current) {
+        applyFallbackStyle();
+      }
+    };
+
+    // Fallback to OSM darkened raster tiles if remote OpenFreeMap style takes > 3.5s
+    fallbackTimer = setTimeout(() => {
+      if (!loadedRef.current) {
+        applyFallbackStyle();
+      }
+    }, 3500);
+
+    map.on("style.load", handleStyleLoad);
+    map.on("load", handleStyleLoad);
+    map.on("error", handleMapError);
 
     const handleClick = (e: MapLayerMouseEvent) => {
       if (!loadedRef.current) return;
@@ -614,8 +713,12 @@ export default function MetroMap({
     canvas.addEventListener("mouseleave", handleMouseLeave);
 
     return () => {
+      clearFallbackTimer();
       cancelAnimationFrame(rafId);
       loadedRef.current = false;
+      map.off("style.load", handleStyleLoad);
+      map.off("load", handleStyleLoad);
+      map.off("error", handleMapError);
       map.off("click", handleClick);
       map.off("mousemove", handleMouseMove);
       canvas.removeEventListener("mouseleave", handleMouseLeave);
