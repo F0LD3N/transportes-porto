@@ -6,7 +6,7 @@ import type {
 
 const FIWARE_URL =
   "https://broker.fiware.urbanplatform.portodigital.pt/v2/entities?type=Vehicle&limit=500";
-const CACHE_TTL_MS = 20_000;
+const CACHE_TTL_MS = 10_000;
 const FETCH_TIMEOUT_MS = 5_000;
 const MAX_AGE_MS = 15 * 60 * 1000;
 
@@ -104,7 +104,7 @@ export async function GET() {
   if (memoryCache && memoryCache.expiresAt > now) {
     return NextResponse.json(memoryCache.payload, {
       headers: {
-        "Cache-Control": "public, s-maxage=20, stale-while-revalidate=30",
+        "Cache-Control": "public, s-maxage=10, stale-while-revalidate=5",
       },
     });
   }
@@ -142,7 +142,7 @@ export async function GET() {
 
     return NextResponse.json(payload, {
       headers: {
-        "Cache-Control": "public, s-maxage=20, stale-while-revalidate=30",
+        "Cache-Control": "public, s-maxage=10, stale-while-revalidate=5",
       },
     });
   } catch {

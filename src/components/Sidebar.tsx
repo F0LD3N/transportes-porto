@@ -2,7 +2,14 @@
 
 import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { ChevronDown, ChevronRight, ChevronUp, Search, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Search,
+  Star,
+  X,
+} from "lucide-react";
 import { lines, normalizeSearchText, stations } from "@/lib/metro-engine";
 import { allStcpStops, stcpLines } from "@/lib/stcp-engine";
 import type { LineId, MetroLine, Station } from "@/types/metro";
@@ -15,8 +22,17 @@ import {
   type TransitMode,
 } from "@/types/stcp";
 
+export interface FavoriteEntry {
+  id: string;
+  mode: TransitMode;
+  name: string;
+  code?: string;
+}
+
 interface SidebarProps {
   mode: TransitMode;
+  favorites: FavoriteEntry[];
+  onPickFavorite: (fav: FavoriteEntry) => void;
   onChangeMode: (mode: TransitMode) => void;
   activeTrainCount: number;
   lineCounts: Record<LineId, number>;
@@ -35,6 +51,8 @@ interface SidebarProps {
 
 export default function Sidebar({
   mode,
+  favorites,
+  onPickFavorite,
   onChangeMode,
   activeTrainCount,
   lineCounts,
@@ -520,10 +538,44 @@ export default function Sidebar({
             )}
           </div>
 
+          {/* Favorites block (visible when no search query is active) */}
+          {!hasQuery && favorites.filter((f) => f.mode === mode).length > 0 && (
+            <div className="px-3.5 pb-2">
+              <div className="mb-1 flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-wider text-amber-600">
+                <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                <span>Favoritos</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {favorites
+                  .filter((f) => f.mode === mode)
+                  .map((fav) => (
+                    <button
+                      key={`${fav.mode}-${fav.id}`}
+                      type="button"
+                      onClick={() => {
+                        onPickFavorite(fav);
+                        setMobileOpen(false);
+                      }}
+                      className="flex max-w-full items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/90 px-2.5 py-1 text-[11px] font-semibold text-slate-800 transition-colors hover:bg-amber-100"
+                    >
+                      <span className="truncate">{fav.name}</span>
+                      {fav.code && (
+                        <span className="shrink-0 font-mono text-[9.5px] font-bold text-amber-700">
+                          {fav.code}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          )}
+
           {/* Section header */}
           <div className="flex items-center justify-between px-3.5 pb-1.5">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              {mode === "metro" ? "Linhas da rede" : "Grupos STCP (72 linhas)"}
+              {mode === "metro"
+                ? "Linhas da rede"
+                : `Grupos STCP (${stcpLines.length} linhas)`}
             </span>
             {mode === "metro" && !allMetroVisible && (
               <button
@@ -708,11 +760,7 @@ export default function Sidebar({
 
           {mode === "stcp" && (
             <div className="border-t border-black/5 bg-slate-50/75 px-3.5 py-2 text-[10px] leading-snug text-slate-500">
-              Traçados aproximados · importa o GTFS oficial da STCP (
-              <code className="rounded bg-slate-200/70 px-1 py-0.5 text-[9.5px] text-slate-700">
-                parse-stcp-gtfs.mjs
-              </code>
-              ) para percursos exatos.
+              Percursos e paragens · GTFS oficial STCP (16-12-2026)
             </div>
           )}
         </div>

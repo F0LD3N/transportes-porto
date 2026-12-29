@@ -30,7 +30,10 @@ Abre [http://localhost:3000](http://localhost:3000).
    Gera `src/data/stations.json`, `src/data/lines.json` e `src/data/schedules.json`.
 
 ### STCP (traçados e paragens reais)
-1. Descarrega o ficheiro ZIP GTFS oficial da **STCP** em [opendata.porto.digital](https://opendata.porto.digital/) ou [dados.gov.pt](https://dados.gov.pt/) (pesquisar por *"STCP GTFS"*).
+O dataset em `src/data/stcp-lines.json` foi gerado a partir do **GTFS oficial da STCP (16-12-2026)** publicado em dados abertos (CC-Zero) pela Câmara Municipal do Porto / Porto Digital.
+
+Para atualizar quando sair uma nova versão:
+1. Descarrega o ficheiro ZIP GTFS mais recente em [dadosabertos.cm-porto.pt](https://dadosabertos.cm-porto.pt/) (pesquisar por *"GTFS STCP"*).
 2. Extrai `routes.txt`, `stops.txt`, `shapes.txt`, `trips.txt` e `stop_times.txt` para `/gtfs-input/stcp/`.
 3. Corre:
    ```bash
@@ -38,7 +41,7 @@ Abre [http://localhost:3000](http://localhost:3000).
    ```
    *(ou `npm run parse-stcp-gtfs`)*
 
-O script gera automaticamente `src/data/stcp-lines.json` com todas as linhas agrupadas pelas 7 zonas oficiais, paragens reais e polilinhas exatas de `shapes.txt`.
+O script faz *streaming* eficiente de `stop_times.txt` e `shapes.txt`, gera `src/data/stcp-lines.json` com `route_short_name`, `route_long_name`, códigos de paragem de rua (`stop_code`), sentidos (`stops` e `stopsInbound`) e traçados reais rua a rua agrupados pelas 7 zonas oficiais.
 
 ## Stack
 

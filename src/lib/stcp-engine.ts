@@ -311,13 +311,57 @@ export function computeSimulatedStcpVehicles(
   return result;
 }
 
+export interface StcpStopArrival {
+  vehicle: StcpVehicle;
+  distanceM: number;
+  etaSec: number;
+  etaLabel: string;
+  isLive: boolean;
+}
+
+export function computeStcpStopArrivals(
+  stop: StcpStopWithLines,
+  activeVehicles: StcpVehicle[]
+): StcpStopArrival[] {
+  const candidates = activeVehicles.filter((v) =>
+    stop.lines.includes(v.lineId)
+  );
+
+  const arrivals: StcpStopArrival[] = candidates.map((v) => {
+    const dist = Math.round(
+      haversineMeters(v.lng, v.lat, stop.lng, stop.lat)
+    );
+    const isAtStop = v.status === "stopped" && dist < 110;
+    // Urban Porto bus average ~21 km/h (5.8 m/s) when estimating stop arrival
+    const etaSec = isAtStop ? 0 : Math.max(20, Math.round(dist / 5.8));
+    let etaLabel: string;
+    if (isAtStop) {
+      etaLabel = "Na paragem";
+    } else if (etaSec < 60) {
+      etaLabel = "A chegar";
+    } else {
+      etaLabel = `${Math.round(etaSec / 60)} min`;
+    }
+    return {
+      vehicle: v,
+      distanceM: isAtStop ? 0 : dist,
+      etaSec,
+      etaLabel,
+      isLive: v.source === "live_gps",
+    };
+  });
+
+  arrivals.sort((a, b) => a.etaSec - b.etaSec);
+  return arrivals;
+}
+
 export function mapLiveStcpVehicles(
   rawVehicles: RawLiveStcpVehicle[],
   visibleLines?: Set<string>,
   elapsedSincePollSec = 0
 ): StcpVehicle[] {
   const mapped: StcpVehicle[] = [];
-  const dtSec = Math.max(0, Math.min(22, elapsedSincePollSec));
+  const dtSec = Math.max(0, Math.min(12, elapsedSincePollSec));
 
   for (const raw of rawVehicles) {
     if (visibleLines && !visibleLines.has(raw.lineId)) continue;
@@ -329,10 +373,10 @@ export function mapLiveStcpVehicles(
     );
     if (!dir || dir.stops.length < 2) continue;
 
-    // Smooth continuous dead-reckoning starting at 0s on every API poll
+    // Smooth continuous dead-reckoning starting at 0s on every 10s API poll
     let lat = raw.lat;
     let lng = raw.lng;
-    const moveSpeed = raw.speedMs > 0.4 ? Math.min(raw.speedMs, 12) : 0;
+    const moveSpeed = raw.speedMs > 0.4 ? Math.min(raw.speedMs, 11.5) : 0;
     if (dtSec > 0 && moveSpeed > 0) {
       const distAdv = moveSpeed * dtSec;
       const rad = toRad(raw.bearing);

@@ -18,7 +18,7 @@ import {
   stcpLines,
   stcpStopMap,
 } from "@/lib/stcp-engine";
-import Sidebar from "@/components/Sidebar";
+import Sidebar, { type FavoriteEntry } from "@/components/Sidebar";
 import BottomBar from "@/components/BottomBar";
 import DetailPanel from "@/components/DetailPanel";
 import NearbyModal, { type NearbyCandidate } from "@/components/NearbyModal";
@@ -97,6 +97,7 @@ export default function MetroApp() {
     []
   );
   const [geoNotice, setGeoNotice] = useState<string | null>(null);
+  const [favorites, setFavorites] = useState<FavoriteEntry[]>([]);
 
   const [is3D, setIs3D] = useState<boolean>(true);
   const [simClockSec, setSimClockSec] = useState<number | null>(null);
@@ -110,9 +111,44 @@ export default function MetroApp() {
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       setSimClockSec(getLocalDaySeconds());
+      try {
+        const raw = localStorage.getItem("transportes_porto_favorites_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw) as FavoriteEntry[];
+          if (Array.isArray(parsed)) setFavorites(parsed);
+        }
+      } catch {
+        // Ignore storage errors
+      }
     });
     return () => cancelAnimationFrame(id);
   }, []);
+
+  const favoriteIds = useMemo(
+    () => new Set(favorites.filter((f) => f.mode === mode).map((f) => f.id)),
+    [favorites, mode]
+  );
+
+  const handleToggleFavorite = useCallback(
+    (id: string, name: string, code?: string) => {
+      setFavorites((prev) => {
+        const exists = prev.some((f) => f.mode === mode && f.id === id);
+        const next = exists
+          ? prev.filter((f) => !(f.mode === mode && f.id === id))
+          : [{ id, mode, name, code }, ...prev];
+        try {
+          localStorage.setItem(
+            "transportes_porto_favorites_v1",
+            JSON.stringify(next)
+          );
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
+    },
+    [mode]
+  );
 
   // Poll /api/stcp/vehicles every 20s while in STCP mode
   useEffect(() => {
@@ -142,7 +178,7 @@ export default function MetroApp() {
     };
 
     fetchStcp();
-    const interval = setInterval(fetchStcp, 20_000);
+    const interval = setInterval(fetchStcp, 10_000);
     return () => {
       cancelled = true;
       clearInterval(interval);
@@ -422,6 +458,18 @@ export default function MetroApp() {
     [mode, handlePickStation, handlePickStcpStopById]
   );
 
+  const handlePickFavorite = useCallback(
+    (fav: FavoriteEntry) => {
+      if (fav.mode === "metro") {
+        const st = stationMap.get(fav.id);
+        if (st) handlePickStation(st);
+      } else {
+        handlePickStcpStopById(fav.id);
+      }
+    },
+    [handlePickStation, handlePickStcpStopById]
+  );
+
   const handleCenterPorto = useCallback(() => {
     triggerFlyTo(PORTO_CENTER.lng, PORTO_CENTER.lat, PORTO_CENTER.zoom);
   }, [triggerFlyTo]);
@@ -537,6 +585,8 @@ export default function MetroApp() {
 
       <Sidebar
         mode={mode}
+        favorites={favorites}
+        onPickFavorite={handlePickFavorite}
         onChangeMode={handleChangeMode}
         activeTrainCount={activeTrains.length}
         lineCounts={lineCounts}
@@ -562,6 +612,8 @@ export default function MetroApp() {
         stcpVehiclesAtStop={stcpVehiclesAtStop}
         stcpLine={selectedStcpLine}
         stcpVehiclesOnLine={stcpVehiclesOnLine}
+        favoriteIds={favoriteIds}
+        onToggleFavorite={handleToggleFavorite}
         onClose={clearAllSelections}
         onSelectTrain={handleSelectTrain}
         onSelectStation={(id) => {

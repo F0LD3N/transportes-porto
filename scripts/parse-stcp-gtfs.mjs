@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -84,7 +85,7 @@ function exitWithHelp(missingFiles) {
   }
   console.error(`
 Como importar o GTFS oficial da STCP:
-  1. Descarrega o ficheiro ZIP GTFS da STCP (opendata.porto.digital ou dados.gov.pt).
+  1. Descarrega o ficheiro ZIP GTFS da STCP em Porto Open Data (dadosabertos.cm-porto.pt).
   2. Extrai os ficheiros .txt (routes.txt, stops.txt, shapes.txt, trips.txt, stop_times.txt) para:
      ${GTFS_DIR}
   3. Corre:
@@ -93,20 +94,15 @@ Como importar o GTFS oficial da STCP:
   process.exit(1);
 }
 
-function parseCsv(content) {
-  if (content.charCodeAt(0) === 0xfeff) {
-    content = content.slice(1);
-  }
-  const rows = [];
-  let row = [];
+function parseCsvLine(line) {
+  const fields = [];
   let field = "";
   let inQuotes = false;
-
-  for (let i = 0; i < content.length; i++) {
-    const ch = content[i];
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
     if (inQuotes) {
       if (ch === '"') {
-        if (content[i + 1] === '"') {
+        if (line[i + 1] === '"') {
           field += '"';
           i++;
         } else {
@@ -118,52 +114,45 @@ function parseCsv(content) {
     } else if (ch === '"') {
       inQuotes = true;
     } else if (ch === ",") {
-      row.push(field);
-      field = "";
-    } else if (ch === "\n") {
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
-    } else if (ch === "\r") {
-      if (content[i + 1] === "\n") i++;
-      row.push(field);
-      rows.push(row);
-      row = [];
+      fields.push(field.trim());
       field = "";
     } else {
       field += ch;
     }
   }
-  if (field.length > 0 || row.length > 0) {
-    row.push(field);
-    rows.push(row);
-  }
-
-  if (rows.length === 0) return [];
-  const headers = rows[0].map((h) => h.trim());
-  const records = [];
-  for (let i = 1; i < rows.length; i++) {
-    const r = rows[i];
-    if (r.length === 1 && r[0].trim() === "") continue;
-    const obj = {};
-    for (let j = 0; j < headers.length; j++) {
-      obj[headers[j]] = (r[j] ?? "").trim();
-    }
-    records.push(obj);
-  }
-  return records;
+  fields.push(field.trim());
+  return fields;
 }
 
-function readCsvFile(filename) {
-  return parseCsv(fs.readFileSync(path.join(GTFS_DIR, filename), "utf8"));
+async function streamCsv(filename, onRow) {
+  const fullPath = path.join(GTFS_DIR, filename);
+  const rl = readline.createInterface({
+    input: fs.createReadStream(fullPath, { encoding: "utf8" }),
+    crlfDelay: Infinity,
+  });
+
+  let headers = null;
+  for await (let line of rl) {
+    if (!headers) {
+      if (line.charCodeAt(0) === 0xfeff) line = line.slice(1);
+      headers = parseCsvLine(line);
+      continue;
+    }
+    if (!line.trim()) continue;
+    const cols = parseCsvLine(line);
+    const row = {};
+    for (let i = 0; i < headers.length; i++) {
+      row[headers[i]] = cols[i] ?? "";
+    }
+    onRow(row);
+  }
 }
 
 function roundCoord(n) {
-  return Math.round(n * 1e6) / 1e6;
+  return Math.round(n * 1e5) / 1e5;
 }
 
-function decimateShape(coords, maxPts = 400) {
+function decimateShape(coords, maxPts = 180) {
   if (coords.length <= maxPts) return coords;
   const step = (coords.length - 1) / (maxPts - 1);
   const out = [];
@@ -174,7 +163,7 @@ function decimateShape(coords, maxPts = 400) {
   return out;
 }
 
-function main() {
+async function main() {
   if (!fs.existsSync(GTFS_DIR)) {
     exitWithHelp([...REQUIRED_FILES, "shapes.txt (recomendado)"]);
   }
@@ -187,19 +176,25 @@ function main() {
 
   console.log("📥 A ler GTFS oficial da STCP em:", GTFS_DIR);
 
-  const routesRaw = readCsvFile("routes.txt");
-  const stopsRaw = readCsvFile("stops.txt");
-  const tripsRaw = readCsvFile("trips.txt");
-  const stopTimesRaw = readCsvFile("stop_times.txt");
-  const shapesPath = path.join(GTFS_DIR, "shapes.txt");
-  const shapesRaw = fs.existsSync(shapesPath) ? readCsvFile("shapes.txt") : [];
+  // 1. Routes
+  const routeIdToLine = new Map();
+  const lineLongNames = new Map();
+  await streamCsv("routes.txt", (r) => {
+    const shortName = (r.route_short_name || "").trim().toUpperCase();
+    const cls = classifyGroup(shortName);
+    if (!cls) return;
+    routeIdToLine.set(r.route_id, { id: shortName, ...cls });
+    if (r.route_long_name) {
+      lineLongNames.set(shortName, r.route_long_name.trim());
+    }
+  });
 
-  // Map stops including exact street stop_code, stop_name, stop_lat, stop_lon
+  // 2. Stops (preserving exact street stop_code, stop_name, stop_lat, stop_lon)
   const stopMap = new Map();
-  for (const s of stopsRaw) {
+  await streamCsv("stops.txt", (s) => {
     const lat = Number(s.stop_lat);
     const lng = Number(s.stop_lon);
-    if (!s.stop_id || Number.isNaN(lat) || Number.isNaN(lng)) continue;
+    if (!s.stop_id || Number.isNaN(lat) || Number.isNaN(lng)) return;
     stopMap.set(s.stop_id, {
       id: `stcp_${s.stop_id}`,
       code: (s.stop_code || s.stop_id).trim().toUpperCase(),
@@ -207,63 +202,46 @@ function main() {
       lat: roundCoord(lat),
       lng: roundCoord(lng),
     });
-  }
+  });
 
-  // Map routes keeping exact route_short_name and route_long_name
-  const routeIdToLine = new Map();
-  const lineLongNames = new Map();
-  for (const r of routesRaw) {
-    const shortName = (r.route_short_name || "").trim().toUpperCase();
-    const cls = classifyGroup(shortName);
-    if (!cls) continue;
-    routeIdToLine.set(r.route_id, { id: shortName, ...cls });
-    if (r.route_long_name) {
-      lineLongNames.set(shortName, r.route_long_name.trim());
-    }
-  }
-
-  // Parse street-by-street shapes.txt
-  const shapePts = new Map();
-  for (const sp of shapesRaw) {
-    if (!sp.shape_id) continue;
-    const lat = Number(sp.shape_pt_lat);
-    const lng = Number(sp.shape_pt_lon);
-    const seq = Number(sp.shape_pt_sequence);
-    if (Number.isNaN(lat) || Number.isNaN(lng) || Number.isNaN(seq)) continue;
-    if (!shapePts.has(sp.shape_id)) shapePts.set(sp.shape_id, []);
-    shapePts.get(sp.shape_id).push({ seq, lng: roundCoord(lng), lat: roundCoord(lat) });
-  }
-  const shapeMap = new Map();
-  for (const [shapeId, pts] of shapePts.entries()) {
-    pts.sort((a, b) => a.seq - b.seq);
-    shapeMap.set(
-      shapeId,
-      decimateShape(pts.map((p) => [p.lng, p.lat]))
-    );
-  }
-
-  // Track representative trip per (lineId, direction_id)
+  // 3. Trips — pick a small candidate set (max 15 trips per line/direction) to keep streaming RAM tiny
   const tripMeta = new Map();
-  for (const t of tripsRaw) {
+  const tripCounts = new Map();
+  const neededShapes = new Set();
+  await streamCsv("trips.txt", (t) => {
     const info = routeIdToLine.get(t.route_id);
-    if (!info) continue;
+    if (!info) return;
+    const dir = Number(t.direction_id) === 1 ? 1 : 0;
+    const key = `${info.id}|${dir}`;
+    const c = tripCounts.get(key) ?? 0;
+    // Prefer trips with shapes and distinct shape_ids
+    if (c >= 15 && (!t.shape_id || neededShapes.has(t.shape_id))) return;
+    tripCounts.set(key, c + 1);
     tripMeta.set(t.trip_id, {
       lineId: info.id,
-      direction: Number(t.direction_id) === 1 ? 1 : 0,
+      direction: dir,
       shapeId: t.shape_id || "",
     });
-  }
+    if (t.shape_id) neededShapes.add(t.shape_id);
+  });
 
+  // 4. Stream stop_times.txt only for candidate trips
   const stopsByTrip = new Map();
-  for (const st of stopTimesRaw) {
-    if (!tripMeta.has(st.trip_id)) continue;
+  await streamCsv("stop_times.txt", (st) => {
+    if (!tripMeta.has(st.trip_id)) return;
     const seq = Number(st.stop_sequence);
-    if (Number.isNaN(seq) || !stopMap.has(st.stop_id)) continue;
-    if (!stopsByTrip.has(st.trip_id)) stopsByTrip.set(st.trip_id, []);
-    stopsByTrip.get(st.trip_id).push({ seq, stopId: st.stop_id });
-  }
+    if (Number.isNaN(seq) || !stopMap.has(st.stop_id)) return;
+    let list = stopsByTrip.get(st.trip_id);
+    if (!list) {
+      list = [];
+      stopsByTrip.set(st.trip_id, list);
+    }
+    list.push({ seq, stopId: st.stop_id });
+  });
 
+  // Pick longest trip per (lineId, direction)
   const bestTripByLineDir = new Map();
+  const usedShapeIds = new Set();
   for (const [tripId, entries] of stopsByTrip.entries()) {
     if (entries.length < 2) continue;
     const meta = tripMeta.get(tripId);
@@ -277,16 +255,45 @@ function main() {
       });
     }
   }
+  for (const b of bestTripByLineDir.values()) {
+    if (b.shapeId) usedShapeIds.add(b.shapeId);
+  }
+
+  // 5. Stream shapes.txt only for selected shape_ids
+  const shapePts = new Map();
+  const shapesPath = path.join(GTFS_DIR, "shapes.txt");
+  if (fs.existsSync(shapesPath) && usedShapeIds.size > 0) {
+    await streamCsv("shapes.txt", (sp) => {
+      if (!usedShapeIds.has(sp.shape_id)) return;
+      const lat = Number(sp.shape_pt_lat);
+      const lng = Number(sp.shape_pt_lon);
+      const seq = Number(sp.shape_pt_sequence);
+      if (Number.isNaN(lat) || Number.isNaN(lng) || Number.isNaN(seq)) return;
+      let list = shapePts.get(sp.shape_id);
+      if (!list) {
+        list = [];
+        shapePts.set(sp.shape_id, list);
+      }
+      list.push({ seq, lng: roundCoord(lng), lat: roundCoord(lat) });
+    });
+  }
+
+  const shapeMap = new Map();
+  for (const [shapeId, pts] of shapePts.entries()) {
+    pts.sort((a, b) => a.seq - b.seq);
+    shapeMap.set(
+      shapeId,
+      decimateShape(pts.map((p) => [p.lng, p.lat]), 180)
+    );
+  }
 
   const buildOrderedStops = (trip) => {
     trip.entries.sort((a, b) => a.seq - b.seq);
     return trip.entries.map((e) => stopMap.get(e.stopId)).filter(Boolean);
   };
 
-  const groupOrder = Object.keys(GROUPS);
   const outputLines = [];
-  for (const groupId of groupOrder) {
-    const meta = GROUPS[groupId];
+  for (const [groupId, meta] of Object.entries(GROUPS)) {
     for (const lineId of meta.lines) {
       const outTrip =
         bestTripByLineDir.get(`${lineId}|0`) ||
@@ -328,10 +335,14 @@ function main() {
   }
 
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
-  fs.writeFileSync(OUT_FILE, JSON.stringify(outputLines, null, 2) + "\n", "utf8");
+  fs.writeFileSync(OUT_FILE, JSON.stringify(outputLines) + "\n", "utf8");
+  const sizeKb = Math.round(fs.statSync(OUT_FILE).size / 1024);
   console.log(
-    `✅ STCP GTFS convertido com sucesso! ${outputLines.length} linhas (com stop_code, sentidos e shapes) gravadas em ${OUT_FILE}`
+    `✅ STCP GTFS oficial convertido! ${outputLines.length} linhas gravadas em ${OUT_FILE} (${sizeKb} KB)`
   );
 }
 
-main();
+main().catch((err) => {
+  console.error("❌ Erro ao converter GTFS da STCP:", err);
+  process.exit(1);
+});

@@ -7,11 +7,16 @@ import {
   Clock,
   Crosshair,
   MapPin,
+  Star,
   TrainFront,
   X,
 } from "lucide-react";
 import { formatDistance, formatEta, lineMap } from "@/lib/metro-engine";
-import { getLineStopsForDirection, stcpLineMap } from "@/lib/stcp-engine";
+import {
+  computeStcpStopArrivals,
+  getLineStopsForDirection,
+  stcpLineMap,
+} from "@/lib/stcp-engine";
 import type { ActiveTrain, Station, UpcomingDeparture } from "@/types/metro";
 import type { StcpLine, StcpStopWithLines, StcpVehicle } from "@/types/stcp";
 
@@ -24,6 +29,8 @@ interface DetailPanelProps {
   stcpVehiclesAtStop: StcpVehicle[];
   stcpLine: StcpLine | null;
   stcpVehiclesOnLine: StcpVehicle[];
+  favoriteIds: Set<string>;
+  onToggleFavorite: (id: string, name: string, code?: string) => void;
   onClose: () => void;
   onSelectTrain: (tripId: string) => void;
   onSelectStation: (stationId: string) => void;
@@ -41,6 +48,8 @@ export default function DetailPanel({
   stcpVehiclesAtStop,
   stcpLine,
   stcpVehiclesOnLine,
+  favoriteIds,
+  onToggleFavorite,
   onClose,
   onSelectTrain,
   onSelectStation,
@@ -135,6 +144,24 @@ export default function DetailPanel({
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onToggleFavorite(station.id, station.name)}
+                aria-label={
+                  favoriteIds.has(station.id)
+                    ? "Remover dos favoritos"
+                    : "Guardar nos favoritos"
+                }
+                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-amber-500"
+              >
+                <Star
+                  className={`h-4 w-4 ${
+                    favoriteIds.has(station.id)
+                      ? "fill-amber-400 text-amber-500"
+                      : ""
+                  }`}
+                />
+              </button>
               <button
                 type="button"
                 onClick={() => onCenterOn(station.lng, station.lat, 14.5)}
@@ -455,7 +482,10 @@ export default function DetailPanel({
         })()}
 
       {/* STCP STOP */}
-      {!station && !train && !stcpVehicle && stcpStop && (
+      {!station && !train && !stcpVehicle && stcpStop && (() => {
+        const arrivals = computeStcpStopArrivals(stcpStop, stcpVehiclesAtStop);
+        const isFav = favoriteIds.has(stcpStop.id);
+        return (
         <>
           <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-4 pt-2 pb-3 md:pt-4">
             <div className="min-w-0">
@@ -490,6 +520,22 @@ export default function DetailPanel({
             <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
+                onClick={() =>
+                  onToggleFavorite(stcpStop.id, stcpStop.name, stcpStop.code)
+                }
+                aria-label={
+                  isFav ? "Remover dos favoritos" : "Guardar nos favoritos"
+                }
+                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-amber-500"
+              >
+                <Star
+                  className={`h-4 w-4 ${
+                    isFav ? "fill-amber-400 text-amber-500" : ""
+                  }`}
+                />
+              </button>
+              <button
+                type="button"
                 onClick={() => onCenterOn(stcpStop.lng, stcpStop.lat, 14.6)}
                 aria-label="Centrar paragem"
                 className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
@@ -508,43 +554,74 @@ export default function DetailPanel({
           </div>
 
           <div className="flex-1 overflow-y-auto px-4 py-3">
-            <div className="mb-2.5 text-xs font-semibold text-slate-700">
-              Autocarros ativos nestas linhas
+            <div className="mb-2.5 flex items-center justify-between text-xs font-semibold text-slate-700">
+              <span className="flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-sky-600" />
+                Próximos autocarros
+              </span>
+              <span className="text-[11px] font-normal text-slate-400">
+                Por chegada
+              </span>
             </div>
-            {stcpVehiclesAtStop.length === 0 ? (
+            {arrivals.length === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-5 text-center text-sm text-slate-500">
                 Sem viaturas ativas nas linhas selecionadas.
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                {stcpVehiclesAtStop.slice(0, 8).map((v) => {
+                {arrivals.slice(0, 10).map((arr) => {
+                  const v = arr.vehicle;
                   const line = stcpLineMap.get(v.lineId);
                   return (
                     <button
                       key={v.id}
                       type="button"
                       onClick={() => onSelectStcpVehicle(v.id)}
-                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/90 px-3 py-2.5 text-left hover:bg-white"
+                      className="flex w-full items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/90 px-3 py-2.5 text-left transition-colors hover:bg-white"
                     >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold"
-                          style={{
-                            backgroundColor: line?.color ?? "#0072CE",
-                            color: line?.textColor ?? "#FFFFFF",
-                          }}
-                        >
-                          {v.lineId}
-                        </span>
-                        <span className="truncate text-xs font-semibold text-slate-900">
-                          {v.headsign}
-                        </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold"
+                            style={{
+                              backgroundColor: line?.color ?? "#0072CE",
+                              color: line?.textColor ?? "#FFFFFF",
+                            }}
+                          >
+                            {v.lineId}
+                          </span>
+                          <span className="truncate text-xs font-semibold text-slate-900">
+                            {v.headsign}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 flex items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[9.5px] font-bold ${
+                              arr.isLive
+                                ? "bg-emerald-100 text-emerald-700"
+                                : "bg-slate-200 text-slate-600"
+                            }`}
+                          >
+                            {arr.isLive ? "Ao vivo" : "Simulado"}
+                          </span>
+                          <span className="font-mono text-[10.5px] tabular-nums text-slate-500">
+                            {arr.distanceM === 0
+                              ? "0 m"
+                              : formatDistance(arr.distanceM)}
+                          </span>
+                        </div>
                       </div>
-                      <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-slate-600">
-                        {v.status === "stopped"
-                          ? "Na paragem"
-                          : `${formatDistance(v.distanceToNextM)} · ${formatEta(v.etaNextSec)}`}
-                      </span>
+                      <div className="shrink-0 text-right">
+                        <div
+                          className={`text-sm font-extrabold tabular-nums ${
+                            arr.etaSec < 60
+                              ? "text-emerald-700"
+                              : "text-slate-900"
+                          }`}
+                        >
+                          {arr.etaLabel}
+                        </div>
+                      </div>
                     </button>
                   );
                 })}
@@ -552,7 +629,8 @@ export default function DetailPanel({
             )}
           </div>
         </>
-      )}
+        );
+      })()}
 
       {/* STCP LINE ORDERED STOPS LIST */}
       {!station &&
