@@ -58,125 +58,14 @@ const LINE_OFFSETS: Record<LineId, number> = {
   F: 2.5,
 };
 
-function adjustHexBrightness(hex: string, amount: number): string {
-  const clean = hex.replace("#", "");
-  if (clean.length !== 6) return hex;
-  const r = Math.max(0, Math.min(255, parseInt(clean.slice(0, 2), 16) + amount));
-  const g = Math.max(0, Math.min(255, parseInt(clean.slice(2, 4), 16) + amount));
-  const b = Math.max(0, Math.min(255, parseInt(clean.slice(4, 6), 16) + amount));
-  return `rgb(${r}, ${g}, ${b})`;
-}
-
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
+const METERS_PER_DEG_LAT = 111320;
+const CARRIAGE_HALF_W = 6; // 12m wide
+const CARRIAGE_HALF_L = 8.5; // 17m long
+const CARRIAGE_OFFSETS_M = [-20.5, 0, 20.5]; // 3.5m gap between 3 carriages
 
 /**
- * Generates an elongated 3D-styled articulated metro train sprite pointing North (bearing 0).
+ * Generates high-DPI circular line badges floating above the 3D extruded trains.
  */
-function createTrain3DImage(color: string): ImageData {
-  const width = 64;
-  const height = 128;
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d")!;
-
-  const lightRoof = adjustHexBrightness(color, 44);
-  const darkSide = adjustHexBrightness(color, -45);
-
-  const cx = width / 2;
-  const bodyW = 28;
-  const x = cx - bodyW / 2;
-
-  // Soft ground shadow shifted slightly to suggest 3D elevation
-  ctx.save();
-  ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
-  ctx.filter = "blur(4px)";
-  drawRoundedRect(ctx, x + 5, 16, bodyW, 98, 9);
-  ctx.fill();
-  ctx.restore();
-
-  // Rear carriage base (3D side wall)
-  ctx.fillStyle = darkSide;
-  drawRoundedRect(ctx, x, 70, bodyW, 44, 8);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.9)";
-  ctx.lineWidth = 2.2;
-  ctx.stroke();
-
-  // Rear carriage roof highlight
-  ctx.fillStyle = color;
-  drawRoundedRect(ctx, x + 2, 70, bodyW - 4, 38, 6);
-  ctx.fill();
-  ctx.fillStyle = lightRoof;
-  drawRoundedRect(ctx, x + 6, 76, bodyW - 12, 26, 4);
-  ctx.fill();
-
-  // Articulated dark bellows joint
-  ctx.fillStyle = "#1e293b";
-  ctx.fillRect(x + 4, 62, bodyW - 8, 10);
-
-  // Front carriage base (3D side wall)
-  ctx.fillStyle = darkSide;
-  drawRoundedRect(ctx, x, 14, bodyW, 50, 9);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.95)";
-  ctx.lineWidth = 2.4;
-  ctx.stroke();
-
-  // Front carriage upper body
-  ctx.fillStyle = color;
-  drawRoundedRect(ctx, x + 2, 14, bodyW - 4, 44, 7);
-  ctx.fill();
-
-  // Lighter 3D roof strip
-  ctx.fillStyle = lightRoof;
-  drawRoundedRect(ctx, x + 6, 26, bodyW - 12, 28, 4);
-  ctx.fill();
-
-  // Small dark roof pantograph/AC unit detail
-  ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
-  drawRoundedRect(ctx, x + 9, 34, bodyW - 18, 11, 2);
-  ctx.fill();
-
-  // Front windshield
-  ctx.fillStyle = "#0f172a";
-  drawRoundedRect(ctx, x + 5, 16, bodyW - 10, 9, 3);
-  ctx.fill();
-
-  // Subtle windshield reflection
-  ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
-  drawRoundedRect(ctx, x + 7, 17, 7, 3, 1);
-  ctx.fill();
-
-  // Tiny warm headlights at the very front
-  ctx.fillStyle = "#fef08a";
-  ctx.beginPath();
-  ctx.arc(x + 7, 15, 1.8, 0, Math.PI * 2);
-  ctx.arc(x + bodyW - 7, 15, 1.8, 0, Math.PI * 2);
-  ctx.fill();
-
-  return ctx.getImageData(0, 0, width, height);
-}
-
 function createTrainBadgeImage(
   letter: string,
   color: string,
@@ -190,22 +79,22 @@ function createTrainBadgeImage(
   const cx = size / 2;
   const cy = size / 2;
 
-  // Soft shadow ring for legibility over light map
+  // Soft drop shadow
   ctx.save();
-  ctx.fillStyle = "rgba(15, 23, 42, 0.24)";
+  ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
   ctx.filter = "blur(3px)";
   ctx.beginPath();
-  ctx.arc(cx, cy + 2, 18, 0, Math.PI * 2);
+  ctx.arc(cx, cy + 2, 18.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // Crisp white border
+  // Crisp 2px white ring
   ctx.fillStyle = "#FFFFFF";
   ctx.beginPath();
-  ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 18.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Line color fill
+  // Official line color fill
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(cx, cy, 14.5, 0, Math.PI * 2);
@@ -246,28 +135,22 @@ function buildStationsGeoJson(
     type: "FeatureCollection",
     features: stations
       .filter((st) => st.lines.some((l) => visibleLines.has(l)))
-      .map((st) => {
-        const activeLine =
-          st.lines.find((l) => visibleLines.has(l)) ?? st.lines[0];
-        const color = lineMap.get(activeLine)?.color ?? "#64748b";
-        return {
-          type: "Feature",
-          properties: {
-            id: st.id,
-            name: st.name,
-            isHub: st.isHub ? 1 : 0,
-            color: st.isHub ? "#0f172a" : color,
-          },
-          geometry: {
-            type: "Point",
-            coordinates: [st.lng, st.lat],
-          },
-        };
-      }),
+      .map((st) => ({
+        type: "Feature",
+        properties: {
+          id: st.id,
+          name: st.name,
+          isHub: st.isHub ? 1 : 0,
+        },
+        geometry: {
+          type: "Point",
+          coordinates: [st.lng, st.lat],
+        },
+      })),
   };
 }
 
-function buildTrainsGeoJson(
+function buildTrainsPointsGeoJson(
   trains: ActiveTrain[]
 ): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
@@ -279,11 +162,8 @@ function buildTrainsGeoJson(
         properties: {
           tripId: tr.tripId,
           lineId: tr.lineId,
-          bearing: tr.bearing,
           color: line?.color ?? "#0f172a",
-          trainIcon: `train-3d-${tr.lineId}`,
           badgeIcon: `train-badge-${tr.lineId}`,
-          status: tr.status,
         },
         geometry: {
           type: "Point",
@@ -291,6 +171,80 @@ function buildTrainsGeoJson(
         },
       };
     }),
+  };
+}
+
+/**
+ * Generates 3 aligned 3D-extrudable rectangular carriage polygons per active train
+ * oriented along the train's exact geographic bearing.
+ */
+function buildTrains3DGeoJson(
+  trains: ActiveTrain[]
+): GeoJSON.FeatureCollection<GeoJSON.Polygon> {
+  const features: GeoJSON.Feature<GeoJSON.Polygon>[] = [];
+
+  for (let i = 0; i < trains.length; i++) {
+    const tr = trains[i];
+    const line = lineMap.get(tr.lineId);
+    const color = line?.color ?? "#0f172a";
+
+    const rad = (tr.bearing * Math.PI) / 180;
+    const sinB = Math.sin(rad);
+    const cosB = Math.cos(rad);
+    // Perpendicular right vector
+    const rX = cosB;
+    const rY = -sinB;
+    const metersPerDegLng =
+      METERS_PER_DEG_LAT * Math.cos((tr.lat * Math.PI) / 180);
+
+    for (let c = 0; c < CARRIAGE_OFFSETS_M.length; c++) {
+      const offsetM = CARRIAGE_OFFSETS_M[c];
+      const cxM = sinB * offsetM;
+      const cyM = cosB * offsetM;
+
+      // Four corners around carriage center (CCW order)
+      const fX = sinB * CARRIAGE_HALF_L;
+      const fY = cosB * CARRIAGE_HALF_L;
+      const sX = rX * CARRIAGE_HALF_W;
+      const sY = rY * CARRIAGE_HALF_W;
+
+      const p0: [number, number] = [
+        tr.lng + (cxM - fX - sX) / metersPerDegLng,
+        tr.lat + (cyM - fY - sY) / METERS_PER_DEG_LAT,
+      ];
+      const p1: [number, number] = [
+        tr.lng + (cxM - fX + sX) / metersPerDegLng,
+        tr.lat + (cyM - fY + sY) / METERS_PER_DEG_LAT,
+      ];
+      const p2: [number, number] = [
+        tr.lng + (cxM + fX + sX) / metersPerDegLng,
+        tr.lat + (cyM + fY + sY) / METERS_PER_DEG_LAT,
+      ];
+      const p3: [number, number] = [
+        tr.lng + (cxM + fX - sX) / metersPerDegLng,
+        tr.lat + (cyM + fY - sY) / METERS_PER_DEG_LAT,
+      ];
+
+      features.push({
+        type: "Feature",
+        properties: {
+          tripId: tr.tripId,
+          lineId: tr.lineId,
+          color,
+          height: c === 2 ? 20 : 19,
+          baseHeight: 2,
+        },
+        geometry: {
+          type: "Polygon",
+          coordinates: [[p0, p1, p2, p3, p0]],
+        },
+      });
+    }
+  }
+
+  return {
+    type: "FeatureCollection",
+    features,
   };
 }
 
@@ -394,6 +348,7 @@ export default function MetroMap({
     let rafStarted = false;
     let fallbackApplied = false;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let lastGeoJsonUpdateMs = 0;
     let lastReactTickMs = 0;
 
     const clearFallbackTimer = () => {
@@ -444,25 +399,37 @@ export default function MetroMap({
     };
 
     const animate = (nowMs: number) => {
-      simSecRef.current = getLocalDaySeconds();
+      // Update GeoJSON at ~30fps for smooth 3D extrusion animation with low overhead
+      if (nowMs - lastGeoJsonUpdateMs >= 33) {
+        lastGeoJsonUpdateMs = nowMs;
+        simSecRef.current = getLocalDaySeconds();
 
-      const activeTrains = computeActiveTrains(
-        simSecRef.current,
-        visibleLinesRef.current
-      );
-      activeTrainsRef.current = activeTrains;
+        const activeTrains = computeActiveTrains(
+          simSecRef.current,
+          visibleLinesRef.current
+        );
+        activeTrainsRef.current = activeTrains;
 
-      if (loadedRef.current) {
-        const src = map.getSource("metro-trains") as GeoJSONSource | undefined;
-        if (src) {
-          src.setData(buildTrainsGeoJson(activeTrains));
+        if (loadedRef.current) {
+          const src3d = map.getSource("metro-trains-3d") as
+            | GeoJSONSource
+            | undefined;
+          if (src3d) {
+            src3d.setData(buildTrains3DGeoJson(activeTrains));
+          }
+          const srcPts = map.getSource("metro-trains") as
+            | GeoJSONSource
+            | undefined;
+          if (srcPts) {
+            srcPts.setData(buildTrainsPointsGeoJson(activeTrains));
+          }
         }
-      }
 
-      if (nowMs - lastReactTickMs >= 280) {
-        lastReactTickMs = nowMs;
-        onTickRef.current(simSecRef.current, activeTrains);
-        updateFloatingLabel();
+        if (nowMs - lastReactTickMs >= 280) {
+          lastReactTickMs = nowMs;
+          onTickRef.current(simSecRef.current, activeTrains);
+          updateFloatingLabel();
+        }
       }
 
       rafId = requestAnimationFrame(animate);
@@ -471,14 +438,7 @@ export default function MetroMap({
     const ensureMetroLayers = () => {
       clearFallbackTimer();
 
-      // Register 3D articulated train body & floating badge sprites
       for (const line of lines) {
-        const bodyId = `train-3d-${line.id}`;
-        if (!map.hasImage(bodyId)) {
-          map.addImage(bodyId, createTrain3DImage(line.color), {
-            pixelRatio: 2,
-          });
-        }
         const badgeId = `train-badge-${line.id}`;
         if (!map.hasImage(badgeId)) {
           map.addImage(
@@ -521,7 +481,7 @@ export default function MetroMap({
               14,
               0.52,
               16,
-              0.68,
+              0.66,
             ],
           },
         });
@@ -540,9 +500,10 @@ export default function MetroMap({
         });
       }
 
-      if (!map.getLayer("metro-lines-shadow")) {
+      // Dark-slate railway corridor base
+      if (!map.getLayer("metro-lines-base")) {
         map.addLayer({
-          id: "metro-lines-shadow",
+          id: "metro-lines-base",
           type: "line",
           source: "metro-lines",
           filter: activeFilter,
@@ -551,34 +512,15 @@ export default function MetroMap({
             "line-cap": "round",
           },
           paint: {
-            "line-color": "#0f172a",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5.2, 14, 11],
-            "line-opacity": 0.14,
-            "line-blur": 3,
+            "line-color": "#334155",
+            "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5.2, 14, 9.2],
+            "line-opacity": 0.85,
             "line-offset": ["get", "offset"],
           },
         });
       }
 
-      if (!map.getLayer("metro-lines-casing")) {
-        map.addLayer({
-          id: "metro-lines-casing",
-          type: "line",
-          source: "metro-lines",
-          filter: activeFilter,
-          layout: {
-            "line-join": "round",
-            "line-cap": "round",
-          },
-          paint: {
-            "line-color": "#FFFFFF",
-            "line-width": ["interpolate", ["linear"], ["zoom"], 10, 4.2, 14, 7.6],
-            "line-opacity": 0.92,
-            "line-offset": ["get", "offset"],
-          },
-        });
-      }
-
+      // Vibrant official colored line core
       if (!map.getLayer("metro-lines-core")) {
         map.addLayer({
           id: "metro-lines-core",
@@ -591,7 +533,7 @@ export default function MetroMap({
           },
           paint: {
             "line-color": ["get", "color"],
-            "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2.5, 14, 4.6],
+            "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2.8, 14, 5.2],
             "line-opacity": 0.98,
             "line-offset": ["get", "offset"],
           },
@@ -651,6 +593,7 @@ export default function MetroMap({
         });
       }
 
+      // Crisp hollow white-ringed stations with dark slate border
       if (!map.getLayer("metro-stations-outer")) {
         map.addLayer({
           id: "metro-stations-outer",
@@ -662,48 +605,83 @@ export default function MetroMap({
               ["linear"],
               ["zoom"],
               10,
-              ["case", ["==", ["get", "isHub"], 1], 5.0, 3.4],
+              ["case", ["==", ["get", "isHub"], 1], 5.5, 3.8],
               14,
-              ["case", ["==", ["get", "isHub"], 1], 7.8, 5.4],
+              ["case", ["==", ["get", "isHub"], 1], 7.5, 5.5],
             ],
-            "circle-color": "#FFFFFF",
-            "circle-stroke-width": 1.8,
-            "circle-stroke-color": "#0f172a",
+            "circle-color": "#ffffff",
+            "circle-stroke-color": "#1e293b",
+            "circle-stroke-width": 2.5,
           },
         });
       }
 
-      if (!map.getLayer("metro-stations-inner")) {
+      // Readable station name labels with soft white halo (requires style glyphs)
+      if (map.getStyle()?.glyphs && !map.getLayer("metro-stations-labels")) {
         map.addLayer({
-          id: "metro-stations-inner",
-          type: "circle",
+          id: "metro-stations-labels",
+          type: "symbol",
           source: "metro-stations",
-          paint: {
-            "circle-radius": [
+          minzoom: 12.2,
+          layout: {
+            "text-field": ["get", "name"],
+            "text-font": ["Noto Sans Bold"],
+            "text-size": [
               "interpolate",
               ["linear"],
               ["zoom"],
-              10,
-              ["case", ["==", ["get", "isHub"], 1], 2.5, 1.6],
-              14,
-              ["case", ["==", ["get", "isHub"], 1], 4.2, 2.8],
+              12,
+              10.5,
+              15,
+              13,
             ],
-            "circle-color": ["get", "color"],
+            "text-anchor": "left",
+            "text-offset": [0.9, 0],
+            "text-optional": true,
+          },
+          paint: {
+            "text-color": "#1e293b",
+            "text-halo-color": "rgba(255, 255, 255, 0.94)",
+            "text-halo-width": 1.8,
           },
         });
       }
 
-      // Trains source & 3D layers
+      // Initial active trains
       const initialTrains = computeActiveTrains(
         simSecRef.current,
         visibleLinesRef.current
       );
       activeTrainsRef.current = initialTrains;
 
+      // 3D extruded 3-carriage train polygons
+      if (!map.getSource("metro-trains-3d")) {
+        map.addSource("metro-trains-3d", {
+          type: "geojson",
+          data: buildTrains3DGeoJson(initialTrains),
+        });
+      }
+
+      if (!map.getLayer("metro-trains-3d")) {
+        map.addLayer({
+          id: "metro-trains-3d",
+          type: "fill-extrusion",
+          source: "metro-trains-3d",
+          paint: {
+            "fill-extrusion-color": ["get", "color"],
+            "fill-extrusion-height": ["get", "height"],
+            "fill-extrusion-base": ["get", "baseHeight"],
+            "fill-extrusion-opacity": 0.95,
+            "fill-extrusion-vertical-gradient": true,
+          },
+        });
+      }
+
+      // Train center points for hit targets, selection ring & floating badges
       if (!map.getSource("metro-trains")) {
         map.addSource("metro-trains", {
           type: "geojson",
-          data: buildTrainsGeoJson(initialTrains),
+          data: buildTrainsPointsGeoJson(initialTrains),
         });
       }
 
@@ -729,36 +707,9 @@ export default function MetroMap({
           paint: {
             "circle-radius": 22,
             "circle-color": ["get", "color"],
-            "circle-opacity": 0.24,
+            "circle-opacity": 0.22,
             "circle-stroke-width": 2.5,
             "circle-stroke-color": "#0f172a",
-          },
-        });
-      }
-
-      if (!map.getLayer("metro-trains-body")) {
-        map.addLayer({
-          id: "metro-trains-body",
-          type: "symbol",
-          source: "metro-trains",
-          layout: {
-            "icon-image": ["get", "trainIcon"],
-            "icon-size": [
-              "interpolate",
-              ["linear"],
-              ["zoom"],
-              10,
-              0.68,
-              13,
-              0.88,
-              16,
-              1.18,
-            ],
-            "icon-rotate": ["get", "bearing"],
-            "icon-rotation-alignment": "map",
-            "icon-pitch-alignment": "map",
-            "icon-allow-overlap": true,
-            "icon-ignore-placement": true,
           },
         });
       }
@@ -781,7 +732,7 @@ export default function MetroMap({
               16,
               0.82,
             ],
-            "icon-offset": [0, -18],
+            "icon-offset": [0, -24],
             "icon-rotation-alignment": "viewport",
             "icon-pitch-alignment": "viewport",
             "icon-allow-overlap": true,
@@ -817,11 +768,12 @@ export default function MetroMap({
     const handleClick = (e: MapLayerMouseEvent) => {
       if (!loadedRef.current) return;
       const features = map.queryRenderedFeatures(e.point, {
-        layers: ["metro-trains-hit", "metro-stations-hit"],
+        layers: ["metro-trains-3d", "metro-trains-hit", "metro-stations-hit"],
       });
 
       const trainFeature = features.find(
-        (f: maplibregl.MapGeoJSONFeature) => f.layer.id === "metro-trains-hit"
+        (f: maplibregl.MapGeoJSONFeature) =>
+          f.layer.id === "metro-trains-3d" || f.layer.id === "metro-trains-hit"
       );
       if (trainFeature?.properties?.tripId) {
         onSelectTrainRef.current(String(trainFeature.properties.tripId));
@@ -842,12 +794,13 @@ export default function MetroMap({
     const handleMouseMove = (e: MapLayerMouseEvent) => {
       if (!loadedRef.current) return;
       const features = map.queryRenderedFeatures(e.point, {
-        layers: ["metro-trains-hit", "metro-stations-hit"],
+        layers: ["metro-trains-3d", "metro-trains-hit", "metro-stations-hit"],
       });
       if (features.length > 0) {
         map.getCanvas().style.cursor = "pointer";
         const trainF = features.find(
-          (f: maplibregl.MapGeoJSONFeature) => f.layer.id === "metro-trains-hit"
+          (f: maplibregl.MapGeoJSONFeature) =>
+            f.layer.id === "metro-trains-3d" || f.layer.id === "metro-trains-hit"
         );
         if (trainF?.properties?.tripId) {
           hoveredTrainRef.current = String(trainF.properties.tripId);
@@ -931,7 +884,7 @@ export default function MetroMap({
     });
   }, [is3D]);
 
-  // Sync line filters & visible stations
+  // Sync line filters & visible stations/trains immediately
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loadedRef.current) return;
@@ -941,11 +894,7 @@ export default function MetroMap({
       ["get", "lineId"],
       ["literal", [...visibleLines]],
     ];
-    for (const layerId of [
-      "metro-lines-shadow",
-      "metro-lines-casing",
-      "metro-lines-core",
-    ]) {
+    for (const layerId of ["metro-lines-base", "metro-lines-core"]) {
       if (map.getLayer(layerId)) {
         map.setFilter(layerId, filter);
       }
@@ -956,11 +905,19 @@ export default function MetroMap({
     if (stationSrc) {
       stationSrc.setData(buildStationsGeoJson(visibleLines));
     }
-    const trainSrc = map.getSource("metro-trains") as GeoJSONSource | undefined;
+
     const active = computeActiveTrains(simSecRef.current, visibleLines);
     activeTrainsRef.current = active;
+
+    const train3dSrc = map.getSource("metro-trains-3d") as
+      | GeoJSONSource
+      | undefined;
+    if (train3dSrc) {
+      train3dSrc.setData(buildTrains3DGeoJson(active));
+    }
+    const trainSrc = map.getSource("metro-trains") as GeoJSONSource | undefined;
     if (trainSrc) {
-      trainSrc.setData(buildTrainsGeoJson(active));
+      trainSrc.setData(buildTrainsPointsGeoJson(active));
     }
     onTickRef.current(simSecRef.current, active);
   }, [visibleLines]);
@@ -1017,7 +974,7 @@ export default function MetroMap({
       {/* Desktop hover station tooltip */}
       {hoveredStation && !floatingTrainLabel && (
         <div
-          className="pointer-events-none absolute z-10 hidden -translate-x-1/2 -translate-y-full rounded-full border border-black/8 bg-white/92 px-3 py-1 text-xs font-semibold text-slate-900 shadow-md backdrop-blur-md md:block"
+          className="pointer-events-none absolute z-10 hidden -translate-x-1/2 -translate-y-full rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md md:block"
           style={{
             left: hoveredStation.x,
             top: hoveredStation.y - 14,
@@ -1027,17 +984,17 @@ export default function MetroMap({
         </div>
       )}
 
-      {/* Floating pill above selected or hovered train */}
+      {/* White floating status pill above selected or hovered train */}
       {floatingTrainLabel && (
         <div
-          className="pointer-events-none absolute z-20 flex -translate-x-1/2 -translate-y-full items-center gap-2 rounded-full border border-black/8 bg-white/94 py-1 pr-3 pl-1 text-xs shadow-lg backdrop-blur-md"
+          className="pointer-events-none absolute z-20 flex -translate-x-1/2 -translate-y-full items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md"
           style={{
             left: floatingTrainLabel.x,
-            top: floatingTrainLabel.y - 34,
+            top: floatingTrainLabel.y - 38,
           }}
         >
           <span
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold"
+            className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full text-[9px] font-extrabold"
             style={{
               backgroundColor: floatingLine?.color ?? "#0f172a",
               color: floatingLine?.textColor ?? "#FFFFFF",
@@ -1049,7 +1006,7 @@ export default function MetroMap({
             {floatingTrainLabel.stationName}
           </span>
           <span className="text-slate-400">·</span>
-          <span className="whitespace-nowrap font-medium text-slate-600 tabular-nums">
+          <span className="whitespace-nowrap tabular-nums text-slate-600">
             {floatingTrainLabel.subtitle}
           </span>
         </div>
