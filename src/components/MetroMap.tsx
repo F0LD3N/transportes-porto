@@ -40,33 +40,13 @@ const OPENFREEMAP_DARK_STYLE = "https://tiles.openfreemap.org/styles/dark";
 
 const FALLBACK_DARK_STYLE: StyleSpecification = {
   version: 8,
-  sources: {
-    "osm-raster": {
-      type: "raster",
-      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-      tileSize: 256,
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors',
-    },
-  },
+  sources: {},
   layers: [
     {
-      id: "dark-background",
+      id: "dark-bg",
       type: "background",
       paint: {
-        "background-color": "#09090b",
-      },
-    },
-    {
-      id: "osm-raster-layer",
-      type: "raster",
-      source: "osm-raster",
-      minzoom: 0,
-      maxzoom: 19,
-      paint: {
-        "raster-saturation": -0.9,
-        "raster-brightness-max": 0.32,
-        "raster-contrast": 0.25,
+        "background-color": "#0b1120",
       },
     },
   ],
@@ -291,6 +271,7 @@ export default function MetroMap({
     if (!containerRef.current || mapRef.current) return;
 
     simSecRef.current = getLocalDaySeconds();
+    maplibregl.setWorkerUrl("/maplibre-gl-worker.js");
 
     const map = new maplibregl.Map({
       container: containerRef.current,
@@ -495,10 +476,13 @@ export default function MetroMap({
           source: "metro-stations",
           paint: {
             "circle-radius": [
-              "case",
-              ["==", ["get", "isHub"], 1],
-              ["interpolate", ["linear"], ["zoom"], 10, 4.8, 14, 7.5],
-              ["interpolate", ["linear"], ["zoom"], 10, 3.2, 14, 5.2],
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              10,
+              ["case", ["==", ["get", "isHub"], 1], 4.8, 3.2],
+              14,
+              ["case", ["==", ["get", "isHub"], 1], 7.5, 5.2],
             ],
             "circle-color": "#FFFFFF",
             "circle-stroke-width": 1.6,
@@ -514,10 +498,13 @@ export default function MetroMap({
           source: "metro-stations",
           paint: {
             "circle-radius": [
-              "case",
-              ["==", ["get", "isHub"], 1],
-              ["interpolate", ["linear"], ["zoom"], 10, 2.5, 14, 4.2],
-              ["interpolate", ["linear"], ["zoom"], 10, 1.5, 14, 2.7],
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              10,
+              ["case", ["==", ["get", "isHub"], 1], 2.5, 1.5],
+              14,
+              ["case", ["==", ["get", "isHub"], 1], 4.2, 2.7],
             ],
             "circle-color": ["get", "color"],
           },
@@ -626,18 +613,16 @@ export default function MetroMap({
       ensureMetroLayers();
     };
 
-    const handleMapError = () => {
-      if (!loadedRef.current) {
-        applyFallbackStyle();
-      }
+    const handleMapError = (e: { error?: unknown }) => {
+      console.error("[MetroMap] MapLibre error:", e?.error ?? e);
     };
 
-    // Fallback to OSM darkened raster tiles if remote OpenFreeMap style takes > 3.5s
+    // Fallback to solid dark-slate vector style only if OpenFreeMap style fails to load within 8s
     fallbackTimer = setTimeout(() => {
       if (!loadedRef.current) {
         applyFallbackStyle();
       }
-    }, 3500);
+    }, 8000);
 
     map.on("style.load", handleStyleLoad);
     map.on("load", handleStyleLoad);
