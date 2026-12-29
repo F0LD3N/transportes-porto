@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import {
   ArrowRight,
+  Bus,
   Clock,
   Crosshair,
   MapPin,
@@ -10,15 +11,21 @@ import {
   X,
 } from "lucide-react";
 import { formatDistance, formatEta, lineMap } from "@/lib/metro-engine";
+import { stcpLineMap } from "@/lib/stcp-engine";
 import type { ActiveTrain, Station, UpcomingDeparture } from "@/types/metro";
+import type { StcpStopWithLines, StcpVehicle } from "@/types/stcp";
 
 interface DetailPanelProps {
   station: Station | null;
   departures: UpcomingDeparture[];
   train: ActiveTrain | null;
+  stcpVehicle: StcpVehicle | null;
+  stcpStop: StcpStopWithLines | null;
+  stcpVehiclesAtStop: StcpVehicle[];
   onClose: () => void;
   onSelectTrain: (tripId: string) => void;
   onSelectStation: (stationId: string) => void;
+  onSelectStcpVehicle: (vehicleId: string) => void;
   onCenterOn: (lng: number, lat: number, zoom?: number) => void;
 }
 
@@ -26,14 +33,18 @@ export default function DetailPanel({
   station,
   departures,
   train,
+  stcpVehicle,
+  stcpStop,
+  stcpVehiclesAtStop,
   onClose,
   onSelectTrain,
   onSelectStation,
+  onSelectStcpVehicle,
   onCenterOn,
 }: DetailPanelProps) {
   const dragStartY = useRef<number | null>(null);
 
-  if (!station && !train) return null;
+  if (!station && !train && !stcpVehicle && !stcpStop) return null;
 
   const handleTouchStart = (e: React.TouchEvent) => {
     dragStartY.current = e.touches[0].clientY;
@@ -43,12 +54,9 @@ export default function DetailPanel({
     if (dragStartY.current === null) return;
     const delta = e.changedTouches[0].clientY - dragStartY.current;
     dragStartY.current = null;
-    if (delta > 65) {
-      onClose();
-    }
+    if (delta > 65) onClose();
   };
 
-  // Group station departures by lineId + direction
   const groupedDepartures = new Map<
     string,
     {
@@ -61,15 +69,13 @@ export default function DetailPanel({
     for (const dep of departures) {
       const key = `${dep.lineId}|${dep.direction}`;
       const existing = groupedDepartures.get(key);
-      if (existing) {
-        existing.items.push(dep);
-      } else {
+      if (existing) existing.items.push(dep);
+      else
         groupedDepartures.set(key, {
           lineId: dep.lineId,
           headsign: dep.headsign,
           items: [dep],
         });
-      }
     }
   }
 
@@ -87,7 +93,7 @@ export default function DetailPanel({
         <span className="h-1 w-10 rounded-full bg-slate-300" />
       </div>
 
-      {/* STATION PANEL */}
+      {/* METRO STATION */}
       {station && (
         <>
           <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-4 pt-2 pb-3 md:pt-4">
@@ -125,9 +131,8 @@ export default function DetailPanel({
               <button
                 type="button"
                 onClick={() => onCenterOn(station.lng, station.lat, 14.5)}
-                title="Centrar estação"
                 aria-label="Centrar estação"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               >
                 <Crosshair className="h-4 w-4" />
               </button>
@@ -135,7 +140,7 @@ export default function DetailPanel({
                 type="button"
                 onClick={onClose}
                 aria-label="Fechar painel"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -180,7 +185,6 @@ export default function DetailPanel({
                           {group.headsign}
                         </span>
                       </div>
-
                       <div className="flex flex-wrap gap-1.5">
                         {group.items.map((dep) => {
                           const isAt = dep.status === "at_station";
@@ -217,7 +221,7 @@ export default function DetailPanel({
         </>
       )}
 
-      {/* TRAIN PANEL */}
+      {/* METRO TRAIN */}
       {!station &&
         train &&
         (() => {
@@ -249,14 +253,12 @@ export default function DetailPanel({
                     </h2>
                   </div>
                 </div>
-
                 <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => onCenterOn(train.lng, train.lat, 14.5)}
-                    title="Centrar composição"
+                    onClick={() => onCenterOn(train.lng, train.lat, 14.8)}
                     aria-label="Centrar composição"
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                   >
                     <Crosshair className="h-4 w-4" />
                   </button>
@@ -264,13 +266,12 @@ export default function DetailPanel({
                     type="button"
                     onClick={onClose}
                     aria-label="Fechar painel"
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
               </div>
-
               <div className="flex flex-col gap-3 px-4 py-4">
                 <div className="flex items-center justify-between gap-2">
                   <span
@@ -282,21 +283,17 @@ export default function DetailPanel({
                   >
                     <span
                       className={`h-2 w-2 rounded-full ${
-                        isStopped
-                          ? "bg-emerald-500"
-                          : "animate-pulse bg-sky-500"
+                        isStopped ? "bg-emerald-500" : "animate-pulse bg-sky-500"
                       }`}
                     />
                     {isStopped ? "Na estação" : "Em andamento"}
                   </span>
-
                   <span className="font-mono text-xs font-semibold tabular-nums text-slate-700">
                     {isStopped
                       ? `Parte em ${formatEta(train.etaNextSec)}`
                       : `${formatDistance(train.distanceToNextM)} · ${formatEta(train.etaNextSec)}`}
                   </span>
                 </div>
-
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/90 p-3.5">
                   <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-800">
                     <button
@@ -315,7 +312,6 @@ export default function DetailPanel({
                       {train.toStationName}
                     </button>
                   </div>
-
                   <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200">
                     <div
                       className="h-full rounded-full transition-all duration-300 ease-linear"
@@ -330,11 +326,10 @@ export default function DetailPanel({
                     <span className="font-mono tabular-nums">{pct}%</span>
                   </div>
                 </div>
-
                 <button
                   type="button"
                   onClick={() => onSelectStation(train.toStationId)}
-                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50 active:scale-[0.99]"
+                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 shadow-xs hover:bg-slate-50"
                 >
                   <MapPin className="h-3.5 w-3.5 text-sky-600" />
                   Ver estação: {train.toStationName}
@@ -343,6 +338,202 @@ export default function DetailPanel({
             </>
           );
         })()}
+
+      {/* STCP BUS */}
+      {!station &&
+        !train &&
+        stcpVehicle &&
+        (() => {
+          const line = stcpLineMap.get(stcpVehicle.lineId);
+          const isStopped = stcpVehicle.status === "stopped";
+          const pct = Math.round(
+            Math.max(0, Math.min(1, stcpVehicle.segmentProgress)) * 100
+          );
+          return (
+            <>
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-4 pt-2 pb-3 md:pt-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div
+                    className="flex h-11 shrink-0 items-center justify-center rounded-2xl px-3 text-base font-extrabold text-white shadow-md ring-2 ring-white"
+                    style={{ backgroundColor: line?.color ?? "#0284c7" }}
+                  >
+                    {stcpVehicle.lineId}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      <Bus className="h-3.5 w-3.5 text-sky-600" />
+                      <span>
+                        STCP ·{" "}
+                        {stcpVehicle.source === "live_gps"
+                          ? "Ao vivo (GPS)"
+                          : "Simulação"}
+                      </span>
+                    </div>
+                    <h2 className="truncate text-base font-bold text-slate-900">
+                      Destino: {stcpVehicle.headsign}
+                    </h2>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onCenterOn(stcpVehicle.lng, stcpVehicle.lat, 14.8)
+                    }
+                    aria-label="Centrar autocarro"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    <Crosshair className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Fechar painel"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="flex flex-col gap-3 px-4 py-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${
+                      isStopped
+                        ? "bg-emerald-100 text-emerald-800 ring-1 ring-emerald-200"
+                        : "bg-sky-100 text-sky-800 ring-1 ring-sky-200"
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        isStopped ? "bg-emerald-500" : "animate-pulse bg-sky-500"
+                      }`}
+                    />
+                    {isStopped ? "Na paragem" : "Em circulação"}
+                  </span>
+                  <span className="font-mono text-xs font-semibold tabular-nums text-slate-700">
+                    {isStopped
+                      ? `Parte em ${formatEta(stcpVehicle.etaNextSec)}`
+                      : `${formatDistance(stcpVehicle.distanceToNextM)} · ${formatEta(stcpVehicle.etaNextSec)}`}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/90 p-3.5">
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-800">
+                    <span className="truncate">{stcpVehicle.fromStopName}</span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <span className="truncate text-right">
+                      {stcpVehicle.toStopName}
+                    </span>
+                  </div>
+                  <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div
+                      className="h-full rounded-full transition-all duration-300 ease-linear"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: line?.color ?? "#0284c7",
+                      }}
+                    />
+                  </div>
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>Viatura #{stcpVehicle.fleetId}</span>
+                    <span className="font-mono tabular-nums">{pct}%</span>
+                  </div>
+                </div>
+              </div>
+            </>
+          );
+        })()}
+
+      {/* STCP STOP */}
+      {!station && !train && !stcpVehicle && stcpStop && (
+        <>
+          <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-4 pt-2 pb-3 md:pt-4">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <Bus className="h-3.5 w-3.5 text-sky-600" />
+                <span>Paragem STCP</span>
+              </div>
+              <h2 className="mt-0.5 truncate text-lg font-bold tracking-tight text-slate-900">
+                {stcpStop.name}
+              </h2>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {stcpStop.lines.map((lid) => {
+                  const line = stcpLineMap.get(lid);
+                  return (
+                    <span
+                      key={lid}
+                      className="rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs"
+                      style={{ backgroundColor: line?.color ?? "#0284c7" }}
+                    >
+                      {lid}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onCenterOn(stcpStop.lng, stcpStop.lat, 14.6)}
+                aria-label="Centrar paragem"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              >
+                <Crosshair className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Fechar painel"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-4 py-3">
+            <div className="mb-2.5 text-xs font-semibold text-slate-700">
+              Autocarros ativos nesta linha
+            </div>
+            {stcpVehiclesAtStop.length === 0 ? (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-5 text-center text-sm text-slate-500">
+                Sem viaturas ativas nas linhas visíveis.
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {stcpVehiclesAtStop.slice(0, 6).map((v) => {
+                  const line = stcpLineMap.get(v.lineId);
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => onSelectStcpVehicle(v.id)}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/90 px-3 py-2.5 text-left hover:bg-white"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold text-white"
+                          style={{ backgroundColor: line?.color ?? "#0284c7" }}
+                        >
+                          {v.lineId}
+                        </span>
+                        <span className="truncate text-xs font-semibold text-slate-900">
+                          {v.headsign}
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-slate-600">
+                        {v.status === "stopped"
+                          ? "Na paragem"
+                          : formatDistance(v.distanceToNextM)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </aside>
   );
 }

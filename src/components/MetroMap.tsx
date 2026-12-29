@@ -22,24 +22,48 @@ import {
   stationMap,
   stations,
 } from "@/lib/metro-engine";
+import {
+  allStcpStops,
+  computeSimulatedStcpVehicles,
+  mapLiveStcpVehicles,
+  stcpLineMap,
+  stcpLines,
+  stcpStopMap,
+} from "@/lib/stcp-engine";
 import { createMetroTrainFactory } from "@/lib/metro-3d-model";
+import { createStcpBusInstances, type StcpBusTransform } from "@/lib/stcp-3d-model";
 import {
   ALL_LINE_IDS,
   type ActiveTrain,
   type FlyToRequest,
   type LineId,
 } from "@/types/metro";
+import type {
+  RawLiveStcpVehicle,
+  StcpDataSource,
+  StcpVehicle,
+  TransitMode,
+} from "@/types/stcp";
 
 interface MetroMapProps {
+  mode: TransitMode;
   visibleLines: Set<LineId>;
+  visibleStcpLines: Set<string>;
+  liveStcpVehicles: RawLiveStcpVehicle[];
+  stcpSource: StcpDataSource;
   selectedStationId: string | null;
   selectedTrainId: string | null;
+  selectedStcpVehicleId: string | null;
+  selectedStcpStopId: string | null;
   is3D: boolean;
   flyToRequest: FlyToRequest | null;
   onSelectStation: (stationId: string) => void;
   onSelectTrain: (trainId: string) => void;
+  onSelectStcpVehicle: (vehicleId: string) => void;
+  onSelectStcpStop: (stopId: string) => void;
   onClearSelection: () => void;
   onTick: (simSec: number, trains: ActiveTrain[]) => void;
+  onStcpTick: (simSec: number, vehicles: StcpVehicle[], effectiveSource: StcpDataSource) => void;
 }
 
 const OPENFREEMAP_LIGHT_STYLE = "https://tiles.openfreemap.org/styles/positron";
@@ -51,9 +75,7 @@ const FALLBACK_LIGHT_STYLE: StyleSpecification = {
     {
       id: "light-bg",
       type: "background",
-      paint: {
-        "background-color": "#eef2f6",
-      },
+      paint: { "background-color": "#eef2f6" },
     },
   ],
 };
@@ -67,9 +89,30 @@ const LINE_OFFSETS: Record<LineId, number> = {
   F: 2.5,
 };
 
-/**
- * Generates high-DPI circular line badges floating above the 3D Three.js trains.
- */
+const METRO_LAYER_IDS = [
+  "metro-lines-base",
+  "metro-lines-core",
+  "metro-stations-hit",
+  "metro-stations-selected",
+  "metro-stations-outer",
+  "metro-stations-labels",
+  "metro-trains-hit",
+  "metro-trains-selected",
+  "metro-trains-badge",
+] as const;
+
+const STCP_LAYER_IDS = [
+  "stcp-lines-base",
+  "stcp-lines-core",
+  "stcp-stops-hit",
+  "stcp-stops-selected",
+  "stcp-stops-outer",
+  "stcp-stops-labels",
+  "stcp-vehicles-hit",
+  "stcp-vehicles-selected",
+  "stcp-vehicles-badge",
+] as const;
+
 function createTrainBadgeImage(
   letter: string,
   color: string,
@@ -110,6 +153,58 @@ function createTrainBadgeImage(
   return ctx.getImageData(0, 0, size, size);
 }
 
+function createStcpBadgeImage(lineId: string, color: string): ImageData {
+  const width = 76;
+  const height = 44;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+
+  const rx = 18;
+  const bx = 6;
+  const by = 5;
+  const bw = width - 12;
+  const bh = height - 10;
+
+  const pill = (x: number, y: number, w: number, h: number, r: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  };
+
+  ctx.save();
+  ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
+  ctx.filter = "blur(2.5px)";
+  pill(bx, by + 2, bw, bh, rx);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = "#FFFFFF";
+  pill(bx, by, bw, bh, rx);
+  ctx.fill();
+
+  ctx.fillStyle = color;
+  pill(bx + 3, by + 3, bw - 6, bh - 6, rx - 3);
+  ctx.fill();
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "800 18px system-ui, -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(lineId, width / 2, height / 2 + 1);
+
+  return ctx.getImageData(0, 0, width, height);
+}
+
 function buildLinesGeoJson(): GeoJSON.FeatureCollection<GeoJSON.LineString> {
   return {
     type: "FeatureCollection",
@@ -120,10 +215,7 @@ function buildLinesGeoJson(): GeoJSON.FeatureCollection<GeoJSON.LineString> {
         color: line.color,
         offset: LINE_OFFSETS[line.id] ?? 0,
       },
-      geometry: {
-        type: "LineString",
-        coordinates: line.shape,
-      },
+      geometry: { type: "LineString", coordinates: line.shape },
     })),
   };
 }
@@ -137,15 +229,8 @@ function buildStationsGeoJson(
       .filter((st) => st.lines.some((l) => visibleLines.has(l)))
       .map((st) => ({
         type: "Feature",
-        properties: {
-          id: st.id,
-          name: st.name,
-          isHub: st.isHub ? 1 : 0,
-        },
-        geometry: {
-          type: "Point",
-          coordinates: [st.lng, st.lat],
-        },
+        properties: { id: st.id, name: st.name, isHub: st.isHub ? 1 : 0 },
+        geometry: { type: "Point", coordinates: [st.lng, st.lat] },
       })),
   };
 }
@@ -155,72 +240,143 @@ function buildTrainsPointsGeoJson(
 ): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
     type: "FeatureCollection",
-    features: trains.map((tr) => {
-      const line = lineMap.get(tr.lineId);
-      return {
-        type: "Feature",
-        properties: {
-          tripId: tr.tripId,
-          lineId: tr.lineId,
-          color: line?.color ?? "#0f172a",
-          badgeIcon: `train-badge-${tr.lineId}`,
-        },
-        geometry: {
-          type: "Point",
-          coordinates: [tr.lng, tr.lat],
-        },
-      };
-    }),
+    features: trains.map((tr) => ({
+      type: "Feature",
+      properties: {
+        tripId: tr.tripId,
+        lineId: tr.lineId,
+        color: lineMap.get(tr.lineId)?.color ?? "#0f172a",
+        badgeIcon: `train-badge-${tr.lineId}`,
+      },
+      geometry: { type: "Point", coordinates: [tr.lng, tr.lat] },
+    })),
   };
 }
 
-interface FloatingTrainLabel {
-  tripId: string;
-  lineId: LineId;
+function buildStcpLinesGeoJson(): GeoJSON.FeatureCollection<GeoJSON.LineString> {
+  return {
+    type: "FeatureCollection",
+    features: stcpLines.map((line) => ({
+      type: "Feature",
+      properties: { lineId: line.id, color: line.color },
+      geometry: { type: "LineString", coordinates: line.shape },
+    })),
+  };
+}
+
+function buildStcpStopsGeoJson(
+  visibleStcpLines: Set<string>
+): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  return {
+    type: "FeatureCollection",
+    features: allStcpStops
+      .filter((st) => st.lines.some((l) => visibleStcpLines.has(l)))
+      .map((st) => ({
+        type: "Feature",
+        properties: { id: st.id, name: st.name },
+        geometry: { type: "Point", coordinates: [st.lng, st.lat] },
+      })),
+  };
+}
+
+function buildStcpVehiclesGeoJson(
+  vehicles: StcpVehicle[]
+): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  return {
+    type: "FeatureCollection",
+    features: vehicles.map((v) => ({
+      type: "Feature",
+      properties: {
+        vehicleId: v.id,
+        lineId: v.lineId,
+        color: stcpLineMap.get(v.lineId)?.color ?? "#0284c7",
+        badgeIcon: `stcp-badge-${v.lineId}`,
+      },
+      geometry: { type: "Point", coordinates: [v.lng, v.lat] },
+    })),
+  };
+}
+
+interface FloatingLabel {
+  id: string;
+  badgeText: string;
+  badgeBg: string;
+  badgeColor: string;
   stationName: string;
   subtitle: string;
   x: number;
   y: number;
+  isPill: boolean;
 }
 
 export default function MetroMap({
+  mode,
   visibleLines,
+  visibleStcpLines,
+  liveStcpVehicles,
+  stcpSource,
   selectedStationId,
   selectedTrainId,
+  selectedStcpVehicleId,
+  selectedStcpStopId,
   is3D,
   flyToRequest,
   onSelectStation,
   onSelectTrain,
+  onSelectStcpVehicle,
+  onSelectStcpStop,
   onClearSelection,
   onTick,
+  onStcpTick,
 }: MetroMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const loadedRef = useRef(false);
   const initial3DMountRef = useRef(true);
 
+  const modeRef = useRef(mode);
   const visibleLinesRef = useRef(visibleLines);
+  const visibleStcpLinesRef = useRef(visibleStcpLines);
+  const liveStcpVehiclesRef = useRef(liveStcpVehicles);
+  const stcpSourceRef = useRef(stcpSource);
   const selectedStationRef = useRef(selectedStationId);
   const selectedTrainRef = useRef(selectedTrainId);
-  const hoveredTrainRef = useRef<string | null>(null);
+  const selectedStcpVehicleRef = useRef(selectedStcpVehicleId);
+  const hoveredVehicleRef = useRef<string | null>(null);
   const simSecRef = useRef<number>(0);
   const activeTrainsRef = useRef<ActiveTrain[]>([]);
+  const activeStcpRef = useRef<StcpVehicle[]>([]);
+
   const onTickRef = useRef(onTick);
+  const onStcpTickRef = useRef(onStcpTick);
   const onSelectStationRef = useRef(onSelectStation);
   const onSelectTrainRef = useRef(onSelectTrain);
+  const onSelectStcpVehicleRef = useRef(onSelectStcpVehicle);
+  const onSelectStcpStopRef = useRef(onSelectStcpStop);
   const onClearSelectionRef = useRef(onClearSelection);
 
-  const [hoveredStation, setHoveredStation] = useState<{
+  const [hoveredStopName, setHoveredStopName] = useState<{
     name: string;
     x: number;
     y: number;
   } | null>(null);
-  const [floatingTrainLabel, setFloatingTrainLabel] =
-    useState<FloatingTrainLabel | null>(null);
+  const [floatingLabel, setFloatingLabel] = useState<FloatingLabel | null>(null);
 
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
   useEffect(() => {
     visibleLinesRef.current = visibleLines;
   }, [visibleLines]);
+  useEffect(() => {
+    visibleStcpLinesRef.current = visibleStcpLines;
+  }, [visibleStcpLines]);
+  useEffect(() => {
+    liveStcpVehiclesRef.current = liveStcpVehicles;
+  }, [liveStcpVehicles]);
+  useEffect(() => {
+    stcpSourceRef.current = stcpSource;
+  }, [stcpSource]);
   useEffect(() => {
     selectedStationRef.current = selectedStationId;
   }, [selectedStationId]);
@@ -228,8 +384,14 @@ export default function MetroMap({
     selectedTrainRef.current = selectedTrainId;
   }, [selectedTrainId]);
   useEffect(() => {
+    selectedStcpVehicleRef.current = selectedStcpVehicleId;
+  }, [selectedStcpVehicleId]);
+  useEffect(() => {
     onTickRef.current = onTick;
   }, [onTick]);
+  useEffect(() => {
+    onStcpTickRef.current = onStcpTick;
+  }, [onStcpTick]);
   useEffect(() => {
     onSelectStationRef.current = onSelectStation;
   }, [onSelectStation]);
@@ -237,10 +399,44 @@ export default function MetroMap({
     onSelectTrainRef.current = onSelectTrain;
   }, [onSelectTrain]);
   useEffect(() => {
+    onSelectStcpVehicleRef.current = onSelectStcpVehicle;
+  }, [onSelectStcpVehicle]);
+  useEffect(() => {
+    onSelectStcpStopRef.current = onSelectStcpStop;
+  }, [onSelectStcpStop]);
+  useEffect(() => {
     onClearSelectionRef.current = onClearSelection;
   }, [onClearSelection]);
 
-  // Initialize MapLibre instance + Three.js 3D CustomLayer + animation loop
+  // Helper to compute current STCP vehicles (live GPS with fallback to schedule simulation)
+  const computeCurrentStcp = (sec: number): {
+    vehicles: StcpVehicle[];
+    effectiveSource: StcpDataSource;
+  } => {
+    if (
+      stcpSourceRef.current === "live_gps" &&
+      liveStcpVehiclesRef.current.length > 0
+    ) {
+      const mapped = mapLiveStcpVehicles(
+        liveStcpVehiclesRef.current,
+        visibleStcpLinesRef.current
+      );
+      if (mapped.length > 0) {
+        return { vehicles: mapped, effectiveSource: "live_gps" };
+      }
+      // If user selected lines that currently have no live GPS ping, fall back to schedule sim
+      return {
+        vehicles: computeSimulatedStcpVehicles(sec, visibleStcpLinesRef.current),
+        effectiveSource: "schedule_sim",
+      };
+    }
+    return {
+      vehicles: computeSimulatedStcpVehicles(sec, visibleStcpLinesRef.current),
+      effectiveSource: "schedule_sim",
+    };
+  };
+
+  // Initialize MapLibre + Three.js CustomLayer (Metro 3D + STCP InstancedMesh)
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
@@ -270,7 +466,6 @@ export default function MetroMap({
 
     mapRef.current = map;
 
-    // Shared Three.js world anchor at PORTO_CENTER
     const origin = maplibregl.MercatorCoordinate.fromLngLat(
       [PORTO_CENTER.lng, PORTO_CENTER.lat],
       0
@@ -285,15 +480,18 @@ export default function MetroMap({
       .scale(new THREE.Vector3(meterScale, -meterScale, meterScale))
       .multiply(rotationX);
 
-    const createThreeTrainsLayer = (): CustomLayerInterface => {
+    const createThreeTransitLayer = (): CustomLayerInterface => {
       let camera: THREE.Camera | null = null;
       let scene: THREE.Scene | null = null;
       let renderer: THREE.WebGLRenderer | null = null;
       let trainFactory: ReturnType<typeof createMetroTrainFactory> | null =
         null;
+      let stcpBuses: ReturnType<typeof createStcpBusInstances> | null = null;
+      let metroGroup: THREE.Group | null = null;
       const projMatrix = new THREE.Matrix4();
       const meshPools = new Map<LineId, THREE.Group[]>();
       const usedCounts = new Map<LineId, number>();
+      const busTransforms: StcpBusTransform[] = [];
 
       for (const id of ALL_LINE_IDS) {
         meshPools.set(id, []);
@@ -301,14 +499,19 @@ export default function MetroMap({
       }
 
       return {
-        id: "metro-trains-3d-models",
+        id: "transit-3d-models",
         type: "custom",
         renderingMode: "3d",
 
         onAdd(m, gl) {
           camera = new THREE.Camera();
           scene = new THREE.Scene();
+          metroGroup = new THREE.Group();
+          scene.add(metroGroup);
+
           trainFactory = createMetroTrainFactory();
+          stcpBuses = createStcpBusInstances();
+          scene.add(stcpBuses.group);
 
           const ambient = new THREE.AmbientLight(0xffffff, 1.05);
           scene.add(ambient);
@@ -330,7 +533,9 @@ export default function MetroMap({
         },
 
         render(_gl, args: CustomRenderMethodInput) {
-          if (!renderer || !scene || !camera || !trainFactory) return;
+          if (!renderer || !scene || !camera || !trainFactory || !stcpBuses || !metroGroup) {
+            return;
+          }
 
           const rawMatrix = args.defaultProjectionData?.mainMatrix;
           if (!rawMatrix) return;
@@ -338,65 +543,89 @@ export default function MetroMap({
           projMatrix.fromArray(rawMatrix);
           camera.projectionMatrix.copy(projMatrix).multiply(originMatrix);
 
-          // Reset pool usage counts
-          for (const id of ALL_LINE_IDS) {
-            usedCounts.set(id, 0);
-          }
-
           const zoom = map.getZoom();
-          // Visual scale (~2.2x larger) so 5-carriage 3D trains stay crisp and legible at medium zoom
-          const visualScale = Math.max(
-            2.3,
-            Math.min(6.2, Math.pow(2, (15.6 - zoom) * 0.45) * 1.35)
-          );
+          const currentMode = modeRef.current;
 
-          const trains = activeTrainsRef.current;
-          for (let i = 0; i < trains.length; i++) {
-            const tr = trains[i];
-            const pool = meshPools.get(tr.lineId);
-            if (!pool) continue;
+          if (currentMode === "metro") {
+            metroGroup.visible = true;
+            stcpBuses.setVisible(false);
 
-            const idx = usedCounts.get(tr.lineId) ?? 0;
-            usedCounts.set(tr.lineId, idx + 1);
+            for (const id of ALL_LINE_IDS) usedCounts.set(id, 0);
 
-            let mesh = pool[idx];
-            if (!mesh) {
-              const color = lineMap.get(tr.lineId)?.color ?? "#0072CE";
-              mesh = trainFactory.createTrainMesh(tr.lineId, color);
-              pool.push(mesh);
-              scene.add(mesh);
+            const visualScale = Math.max(
+              2.3,
+              Math.min(6.2, Math.pow(2, (15.6 - zoom) * 0.45) * 1.35)
+            );
+
+            const trains = activeTrainsRef.current;
+            for (let i = 0; i < trains.length; i++) {
+              const tr = trains[i];
+              const pool = meshPools.get(tr.lineId);
+              if (!pool) continue;
+
+              const idx = usedCounts.get(tr.lineId) ?? 0;
+              usedCounts.set(tr.lineId, idx + 1);
+
+              let mesh = pool[idx];
+              if (!mesh) {
+                const color = lineMap.get(tr.lineId)?.color ?? "#0072CE";
+                mesh = trainFactory.createTrainMesh(tr.lineId, color);
+                pool.push(mesh);
+                metroGroup.add(mesh);
+              }
+
+              const mc = maplibregl.MercatorCoordinate.fromLngLat(
+                [tr.lng, tr.lat],
+                0
+              );
+              mesh.position.set(
+                (mc.x - origin.x) / meterScale,
+                0,
+                (mc.y - origin.y) / meterScale
+              );
+              mesh.rotation.y = -(tr.bearing * Math.PI) / 180;
+              mesh.scale.setScalar(visualScale);
+              mesh.visible = true;
             }
 
-            const mc = maplibregl.MercatorCoordinate.fromLngLat(
-              [tr.lng, tr.lat],
-              0
-            );
-            mesh.position.set(
-              (mc.x - origin.x) / meterScale,
-              0,
-              (mc.y - origin.y) / meterScale
-            );
-            mesh.rotation.y = -(tr.bearing * Math.PI) / 180;
-            mesh.scale.setScalar(visualScale);
-            mesh.visible = true;
-          }
-
-          // Hide any unused pooled meshes
-          for (const id of ALL_LINE_IDS) {
-            const pool = meshPools.get(id);
-            const used = usedCounts.get(id) ?? 0;
-            if (!pool) continue;
-            for (let j = used; j < pool.length; j++) {
-              pool[j].visible = false;
+            for (const id of ALL_LINE_IDS) {
+              const pool = meshPools.get(id);
+              const used = usedCounts.get(id) ?? 0;
+              if (!pool) continue;
+              for (let j = used; j < pool.length; j++) {
+                pool[j].visible = false;
+              }
             }
+          } else {
+            metroGroup.visible = false;
+            stcpBuses.setVisible(true);
+
+            const busScale = Math.max(
+              2.6,
+              Math.min(7.2, Math.pow(2, (15.4 - zoom) * 0.45) * 1.6)
+            );
+
+            const buses = activeStcpRef.current;
+            busTransforms.length = 0;
+            for (let i = 0; i < buses.length; i++) {
+              const b = buses[i];
+              const mc = maplibregl.MercatorCoordinate.fromLngLat(
+                [b.lng, b.lat],
+                0
+              );
+              busTransforms.push({
+                x: (mc.x - origin.x) / meterScale,
+                z: (mc.y - origin.y) / meterScale,
+                bearingDeg: b.bearing,
+                scale: busScale,
+              });
+            }
+            stcpBuses.updateInstances(busTransforms);
           }
 
           renderer.resetState();
           renderer.render(scene, camera);
-
-          if (trains.length > 0) {
-            map.triggerRepaint();
-          }
+          map.triggerRepaint();
         },
 
         onRemove() {
@@ -404,15 +633,18 @@ export default function MetroMap({
             trainFactory.dispose();
             trainFactory = null;
           }
+          if (stcpBuses) {
+            stcpBuses.dispose();
+            stcpBuses = null;
+          }
           if (renderer) {
             renderer.dispose();
             renderer = null;
           }
           scene = null;
           camera = null;
-          for (const id of ALL_LINE_IDS) {
-            meshPools.set(id, []);
-          }
+          metroGroup = null;
+          for (const id of ALL_LINE_IDS) meshPools.set(id, []);
         },
       };
     };
@@ -438,72 +670,122 @@ export default function MetroMap({
       try {
         map.setStyle(FALLBACK_LIGHT_STYLE);
       } catch {
-        // Ignore if map was already removed
+        // Ignore if map was removed
       }
     };
 
     const updateFloatingLabel = () => {
-      const targetId = selectedTrainRef.current ?? hoveredTrainRef.current;
-      if (!targetId) {
-        setFloatingTrainLabel(null);
-        return;
+      if (modeRef.current === "metro") {
+        const targetId = selectedTrainRef.current ?? hoveredVehicleRef.current;
+        if (!targetId) {
+          setFloatingLabel(null);
+          return;
+        }
+        const tr = activeTrainsRef.current.find((t) => t.tripId === targetId);
+        if (!tr) {
+          setFloatingLabel(null);
+          return;
+        }
+        const line = lineMap.get(tr.lineId);
+        const pt = map.project([tr.lng, tr.lat]);
+        setFloatingLabel({
+          id: tr.tripId,
+          badgeText: tr.lineId,
+          badgeBg: line?.color ?? "#0f172a",
+          badgeColor: line?.textColor ?? "#FFFFFF",
+          stationName:
+            tr.status === "stopped" ? tr.fromStationName : tr.toStationName,
+          subtitle:
+            tr.status === "stopped"
+              ? "na estação"
+              : formatDistance(tr.distanceToNextM),
+          x: pt.x,
+          y: pt.y,
+          isPill: false,
+        });
+      } else {
+        const targetId =
+          selectedStcpVehicleRef.current ?? hoveredVehicleRef.current;
+        if (!targetId) {
+          setFloatingLabel(null);
+          return;
+        }
+        const v = activeStcpRef.current.find((b) => b.id === targetId);
+        if (!v) {
+          setFloatingLabel(null);
+          return;
+        }
+        const line = stcpLineMap.get(v.lineId);
+        const pt = map.project([v.lng, v.lat]);
+        setFloatingLabel({
+          id: v.id,
+          badgeText: v.lineId,
+          badgeBg: line?.color ?? "#0284c7",
+          badgeColor: "#FFFFFF",
+          stationName:
+            v.status === "stopped" ? v.fromStopName : v.toStopName,
+          subtitle:
+            v.status === "stopped"
+              ? "na paragem"
+              : formatDistance(v.distanceToNextM),
+          x: pt.x,
+          y: pt.y,
+          isPill: true,
+        });
       }
-      const tr = activeTrainsRef.current.find((t) => t.tripId === targetId);
-      if (!tr) {
-        setFloatingTrainLabel(null);
-        return;
-      }
-      const pt = map.project([tr.lng, tr.lat]);
-      const stationName =
-        tr.status === "stopped" ? tr.fromStationName : tr.toStationName;
-      const subtitle =
-        tr.status === "stopped"
-          ? "na estação"
-          : formatDistance(tr.distanceToNextM);
-
-      setFloatingTrainLabel({
-        tripId: tr.tripId,
-        lineId: tr.lineId,
-        stationName,
-        subtitle,
-        x: pt.x,
-        y: pt.y,
-      });
     };
 
     const animate = (nowMs: number) => {
       simSecRef.current = getLocalDaySeconds();
 
-      const activeTrains = computeActiveTrains(
-        simSecRef.current,
-        visibleLinesRef.current
-      );
-      activeTrainsRef.current = activeTrains;
+      if (modeRef.current === "metro") {
+        const activeTrains = computeActiveTrains(
+          simSecRef.current,
+          visibleLinesRef.current
+        );
+        activeTrainsRef.current = activeTrains;
 
-      // Sync GeoJSON hit targets & floating badges at ~30fps
-      if (loadedRef.current && nowMs - lastPointUpdateMs >= 33) {
-        lastPointUpdateMs = nowMs;
-        const srcPts = map.getSource("metro-trains") as
-          | GeoJSONSource
-          | undefined;
-        if (srcPts) {
-          srcPts.setData(buildTrainsPointsGeoJson(activeTrains));
+        if (loadedRef.current && nowMs - lastPointUpdateMs >= 33) {
+          lastPointUpdateMs = nowMs;
+          const srcPts = map.getSource("metro-trains") as
+            | GeoJSONSource
+            | undefined;
+          if (srcPts) srcPts.setData(buildTrainsPointsGeoJson(activeTrains));
         }
-      }
 
-      if (nowMs - lastReactTickMs >= 280) {
-        lastReactTickMs = nowMs;
-        onTickRef.current(simSecRef.current, activeTrains);
-        updateFloatingLabel();
+        if (nowMs - lastReactTickMs >= 280) {
+          lastReactTickMs = nowMs;
+          onTickRef.current(simSecRef.current, activeTrains);
+          updateFloatingLabel();
+        }
+      } else {
+        const { vehicles, effectiveSource } = computeCurrentStcp(
+          simSecRef.current
+        );
+        activeStcpRef.current = vehicles;
+
+        if (loadedRef.current && nowMs - lastPointUpdateMs >= 33) {
+          lastPointUpdateMs = nowMs;
+          const srcBus = map.getSource("stcp-vehicles") as
+            | GeoJSONSource
+            | undefined;
+          if (srcBus) srcBus.setData(buildStcpVehiclesGeoJson(vehicles));
+        }
+
+        if (nowMs - lastReactTickMs >= 300) {
+          lastReactTickMs = nowMs;
+          onStcpTickRef.current(simSecRef.current, vehicles, effectiveSource);
+          updateFloatingLabel();
+        }
       }
 
       rafId = requestAnimationFrame(animate);
     };
 
-    const ensureMetroLayers = () => {
+    const ensureLayers = () => {
       clearFallbackTimer();
 
-      // Declutter Positron basemap: hide road/highway/shield labels, soften water & 2D buildings
+      // Declutter Positron basemap
       const styleLayers = map.getStyle()?.layers ?? [];
       for (const layer of styleLayers) {
         const sourceLayer =
@@ -525,6 +807,7 @@ export default function MetroMap({
         }
       }
 
+      // Register Metro badges
       for (const line of lines) {
         const badgeId = `train-badge-${line.id}`;
         if (!map.hasImage(badgeId)) {
@@ -536,7 +819,17 @@ export default function MetroMap({
         }
       }
 
-      // Subtle 3D extruded buildings for Porto & Gaia
+      // Register STCP blue pill badges
+      for (const line of stcpLines) {
+        const badgeId = `stcp-badge-${line.id}`;
+        if (!map.hasImage(badgeId)) {
+          map.addImage(badgeId, createStcpBadgeImage(line.id, line.color), {
+            pixelRatio: 2,
+          });
+        }
+      }
+
+      // Subtle 3D buildings
       if (
         map.getSource("openmaptiles") &&
         !map.getLayer("porto-3d-buildings")
@@ -574,12 +867,21 @@ export default function MetroMap({
         });
       }
 
-      const activeFilter: maplibregl.FilterSpecification = [
+      const metroFilter: maplibregl.FilterSpecification = [
         "in",
         ["get", "lineId"],
         ["literal", [...visibleLinesRef.current]],
       ];
+      const stcpFilter: maplibregl.FilterSpecification = [
+        "in",
+        ["get", "lineId"],
+        ["literal", [...visibleStcpLinesRef.current]],
+      ];
 
+      const metroVis = modeRef.current === "metro" ? "visible" : "none";
+      const stcpVis = modeRef.current === "stcp" ? "visible" : "none";
+
+      // ---------- METRO LAYERS ----------
       if (!map.getSource("metro-lines")) {
         map.addSource("metro-lines", {
           type: "geojson",
@@ -587,14 +889,14 @@ export default function MetroMap({
         });
       }
 
-      // Dark-slate railway corridor base
       if (!map.getLayer("metro-lines-base")) {
         map.addLayer({
           id: "metro-lines-base",
           type: "line",
           source: "metro-lines",
-          filter: activeFilter,
+          filter: metroFilter,
           layout: {
+            visibility: metroVis,
             "line-join": "round",
             "line-cap": "round",
           },
@@ -617,14 +919,14 @@ export default function MetroMap({
         });
       }
 
-      // Vibrant official colored line core
       if (!map.getLayer("metro-lines-core")) {
         map.addLayer({
           id: "metro-lines-core",
           type: "line",
           source: "metro-lines",
-          filter: activeFilter,
+          filter: metroFilter,
           layout: {
+            visibility: metroVis,
             "line-join": "round",
             "line-cap": "round",
           },
@@ -654,12 +956,12 @@ export default function MetroMap({
         });
       }
 
-      // Enlarged invisible touch target for effortless mobile tapping
       if (!map.getLayer("metro-stations-hit")) {
         map.addLayer({
           id: "metro-stations-hit",
           type: "circle",
           source: "metro-stations",
+          layout: { visibility: metroVis },
           paint: {
             "circle-radius": [
               "interpolate",
@@ -682,6 +984,7 @@ export default function MetroMap({
           type: "circle",
           source: "metro-stations",
           filter: ["==", ["get", "id"], selectedStationRef.current ?? ""],
+          layout: { visibility: metroVis },
           paint: {
             "circle-radius": [
               "interpolate",
@@ -700,12 +1003,12 @@ export default function MetroMap({
         });
       }
 
-      // Crisp hollow white-ringed stations with dark slate border
       if (!map.getLayer("metro-stations-outer")) {
         map.addLayer({
           id: "metro-stations-outer",
           type: "circle",
           source: "metro-stations",
+          layout: { visibility: metroVis },
           paint: {
             "circle-radius": [
               "interpolate",
@@ -723,7 +1026,6 @@ export default function MetroMap({
         });
       }
 
-      // Readable station name labels with soft white halo
       if (map.getStyle()?.glyphs && !map.getLayer("metro-stations-labels")) {
         map.addLayer({
           id: "metro-stations-labels",
@@ -731,6 +1033,7 @@ export default function MetroMap({
           source: "metro-stations",
           minzoom: 12.2,
           layout: {
+            visibility: metroVis,
             "text-field": ["get", "name"],
             "text-font": ["Noto Sans Bold"],
             "text-size": [
@@ -754,14 +1057,174 @@ export default function MetroMap({
         });
       }
 
-      // Initial active trains
+      // ---------- STCP LAYERS ----------
+      if (!map.getSource("stcp-lines")) {
+        map.addSource("stcp-lines", {
+          type: "geojson",
+          data: buildStcpLinesGeoJson(),
+        });
+      }
+
+      if (!map.getLayer("stcp-lines-base")) {
+        map.addLayer({
+          id: "stcp-lines-base",
+          type: "line",
+          source: "stcp-lines",
+          filter: stcpFilter,
+          layout: {
+            visibility: stcpVis,
+            "line-join": "round",
+            "line-cap": "round",
+          },
+          paint: {
+            "line-color": "#334155",
+            "line-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              10,
+              3.5,
+              13,
+              5.6,
+              16,
+              8.0,
+            ],
+            "line-opacity": 0.45,
+          },
+        });
+      }
+
+      if (!map.getLayer("stcp-lines-core")) {
+        map.addLayer({
+          id: "stcp-lines-core",
+          type: "line",
+          source: "stcp-lines",
+          filter: stcpFilter,
+          layout: {
+            visibility: stcpVis,
+            "line-join": "round",
+            "line-cap": "round",
+          },
+          paint: {
+            "line-color": ["get", "color"],
+            "line-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              10,
+              2.2,
+              13,
+              3.6,
+              16,
+              5.0,
+            ],
+            "line-opacity": 0.88,
+          },
+        });
+      }
+
+      if (!map.getSource("stcp-stops")) {
+        map.addSource("stcp-stops", {
+          type: "geojson",
+          data: buildStcpStopsGeoJson(visibleStcpLinesRef.current),
+        });
+      }
+
+      if (!map.getLayer("stcp-stops-hit")) {
+        map.addLayer({
+          id: "stcp-stops-hit",
+          type: "circle",
+          source: "stcp-stops",
+          layout: { visibility: stcpVis },
+          paint: {
+            "circle-radius": 18,
+            "circle-color": "#000000",
+            "circle-opacity": 0.01,
+          },
+        });
+      }
+
+      if (!map.getLayer("stcp-stops-selected")) {
+        map.addLayer({
+          id: "stcp-stops-selected",
+          type: "circle",
+          source: "stcp-stops",
+          filter: ["==", ["get", "id"], ""],
+          layout: { visibility: stcpVis },
+          paint: {
+            "circle-radius": 13,
+            "circle-color": "#0284c7",
+            "circle-opacity": 0.25,
+            "circle-stroke-width": 2.5,
+            "circle-stroke-color": "#0369a1",
+          },
+        });
+      }
+
+      if (!map.getLayer("stcp-stops-outer")) {
+        map.addLayer({
+          id: "stcp-stops-outer",
+          type: "circle",
+          source: "stcp-stops",
+          layout: { visibility: stcpVis },
+          paint: {
+            "circle-radius": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              10,
+              3.2,
+              14,
+              5.0,
+            ],
+            "circle-color": "#ffffff",
+            "circle-stroke-color": "#0284c7",
+            "circle-stroke-width": 2,
+          },
+        });
+      }
+
+      if (map.getStyle()?.glyphs && !map.getLayer("stcp-stops-labels")) {
+        map.addLayer({
+          id: "stcp-stops-labels",
+          type: "symbol",
+          source: "stcp-stops",
+          minzoom: 12.6,
+          layout: {
+            visibility: stcpVis,
+            "text-field": ["get", "name"],
+            "text-font": ["Noto Sans Bold"],
+            "text-size": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              12,
+              10,
+              15,
+              12.5,
+            ],
+            "text-anchor": "left",
+            "text-offset": [0.85, 0],
+            "text-optional": true,
+          },
+          paint: {
+            "text-color": "#0f172a",
+            "text-halo-color": "rgba(255, 255, 255, 0.94)",
+            "text-halo-width": 1.6,
+          },
+        });
+      }
+
+      // ---------- VEHICLE POINTS & BADGES ----------
       const initialTrains = computeActiveTrains(
         simSecRef.current,
         visibleLinesRef.current
       );
       activeTrainsRef.current = initialTrains;
 
-      // Train center points for hit targets, selection ring & floating badges
+      const initStcp = computeCurrentStcp(simSecRef.current);
+      activeStcpRef.current = initStcp.vehicles;
+
       if (!map.getSource("metro-trains")) {
         map.addSource("metro-trains", {
           type: "geojson",
@@ -774,6 +1237,7 @@ export default function MetroMap({
           id: "metro-trains-hit",
           type: "circle",
           source: "metro-trains",
+          layout: { visibility: metroVis },
           paint: {
             "circle-radius": 24,
             "circle-color": "#000000",
@@ -788,6 +1252,7 @@ export default function MetroMap({
           type: "circle",
           source: "metro-trains",
           filter: ["==", ["get", "tripId"], selectedTrainRef.current ?? ""],
+          layout: { visibility: metroVis },
           paint: {
             "circle-radius": 22,
             "circle-color": ["get", "color"],
@@ -804,6 +1269,7 @@ export default function MetroMap({
           type: "symbol",
           source: "metro-trains",
           layout: {
+            visibility: metroVis,
             "icon-image": ["get", "badgeIcon"],
             "icon-size": [
               "interpolate",
@@ -825,13 +1291,84 @@ export default function MetroMap({
         });
       }
 
-      // Insert real Three.js 3D trains above stations and below floating A-F badges
-      if (!map.getLayer("metro-trains-3d-models")) {
-        map.addLayer(createThreeTrainsLayer(), "metro-trains-badge");
+      if (!map.getSource("stcp-vehicles")) {
+        map.addSource("stcp-vehicles", {
+          type: "geojson",
+          data: buildStcpVehiclesGeoJson(initStcp.vehicles),
+        });
+      }
+
+      if (!map.getLayer("stcp-vehicles-hit")) {
+        map.addLayer({
+          id: "stcp-vehicles-hit",
+          type: "circle",
+          source: "stcp-vehicles",
+          layout: { visibility: stcpVis },
+          paint: {
+            "circle-radius": 24,
+            "circle-color": "#000000",
+            "circle-opacity": 0.01,
+          },
+        });
+      }
+
+      if (!map.getLayer("stcp-vehicles-selected")) {
+        map.addLayer({
+          id: "stcp-vehicles-selected",
+          type: "circle",
+          source: "stcp-vehicles",
+          filter: ["==", ["get", "vehicleId"], ""],
+          layout: { visibility: stcpVis },
+          paint: {
+            "circle-radius": 20,
+            "circle-color": ["get", "color"],
+            "circle-opacity": 0.25,
+            "circle-stroke-width": 2.5,
+            "circle-stroke-color": "#0f172a",
+          },
+        });
+      }
+
+      if (!map.getLayer("stcp-vehicles-badge")) {
+        map.addLayer({
+          id: "stcp-vehicles-badge",
+          type: "symbol",
+          source: "stcp-vehicles",
+          layout: {
+            visibility: stcpVis,
+            "icon-image": ["get", "badgeIcon"],
+            "icon-size": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              10,
+              0.56,
+              13,
+              0.68,
+              16,
+              0.8,
+            ],
+            "icon-offset": [0, -24],
+            "icon-rotation-alignment": "viewport",
+            "icon-pitch-alignment": "viewport",
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true,
+          },
+        });
+      }
+
+      // Shared Three.js layer (Metro 3D + STCP InstancedMesh) below badges
+      if (!map.getLayer("transit-3d-models")) {
+        map.addLayer(createThreeTransitLayer(), "metro-trains-badge");
       }
 
       loadedRef.current = true;
       onTickRef.current(simSecRef.current, initialTrains);
+      onStcpTickRef.current(
+        simSecRef.current,
+        initStcp.vehicles,
+        initStcp.effectiveSource
+      );
       updateFloatingLabel();
 
       if (!rafStarted) {
@@ -840,95 +1377,114 @@ export default function MetroMap({
       }
     };
 
-    const handleStyleLoad = () => {
-      ensureMetroLayers();
-    };
-
+    const handleStyleLoad = () => ensureLayers();
     const handleMapError = (e: { error?: unknown }) => {
       console.error("[MetroMap] MapLibre error:", e?.error ?? e);
     };
 
     fallbackTimer = setTimeout(() => {
-      if (!loadedRef.current) {
-        applyFallbackStyle();
-      }
+      if (!loadedRef.current) applyFallbackStyle();
     }, 8000);
 
     const handleClick = (e: MapLayerMouseEvent) => {
       if (!loadedRef.current) return;
-      const features = map.queryRenderedFeatures(e.point, {
-        layers: ["metro-trains-hit", "metro-stations-hit"],
-      });
-
-      const trainFeature = features.find(
-        (f: maplibregl.MapGeoJSONFeature) => f.layer.id === "metro-trains-hit"
-      );
-      if (trainFeature?.properties?.tripId) {
-        onSelectTrainRef.current(String(trainFeature.properties.tripId));
-        return;
+      if (modeRef.current === "metro") {
+        const features = map.queryRenderedFeatures(e.point, {
+          layers: ["metro-trains-hit", "metro-stations-hit"],
+        });
+        const tr = features.find((f) => f.layer.id === "metro-trains-hit");
+        if (tr?.properties?.tripId) {
+          onSelectTrainRef.current(String(tr.properties.tripId));
+          return;
+        }
+        const st = features.find((f) => f.layer.id === "metro-stations-hit");
+        if (st?.properties?.id) {
+          onSelectStationRef.current(String(st.properties.id));
+          return;
+        }
+      } else {
+        const features = map.queryRenderedFeatures(e.point, {
+          layers: ["stcp-vehicles-hit", "stcp-stops-hit"],
+        });
+        const v = features.find((f) => f.layer.id === "stcp-vehicles-hit");
+        if (v?.properties?.vehicleId) {
+          onSelectStcpVehicleRef.current(String(v.properties.vehicleId));
+          return;
+        }
+        const st = features.find((f) => f.layer.id === "stcp-stops-hit");
+        if (st?.properties?.id) {
+          onSelectStcpStopRef.current(String(st.properties.id));
+          return;
+        }
       }
-
-      const stationFeature = features.find(
-        (f: maplibregl.MapGeoJSONFeature) => f.layer.id === "metro-stations-hit"
-      );
-      if (stationFeature?.properties?.id) {
-        onSelectStationRef.current(String(stationFeature.properties.id));
-        return;
-      }
-
       onClearSelectionRef.current();
     };
 
     const handleMouseMove = (e: MapLayerMouseEvent) => {
       if (!loadedRef.current) return;
+      const queryLayers =
+        modeRef.current === "metro"
+          ? ["metro-trains-hit", "metro-stations-hit"]
+          : ["stcp-vehicles-hit", "stcp-stops-hit"];
       const features = map.queryRenderedFeatures(e.point, {
-        layers: ["metro-trains-hit", "metro-stations-hit"],
+        layers: queryLayers,
       });
+
       if (features.length > 0) {
         map.getCanvas().style.cursor = "pointer";
-        const trainF = features.find(
-          (f: maplibregl.MapGeoJSONFeature) => f.layer.id === "metro-trains-hit"
-        );
-        if (trainF?.properties?.tripId) {
-          hoveredTrainRef.current = String(trainF.properties.tripId);
-          setHoveredStation(null);
-          updateFloatingLabel();
-          return;
-        }
-        hoveredTrainRef.current = null;
-        updateFloatingLabel();
-        const stF = features.find(
-          (f: maplibregl.MapGeoJSONFeature) => f.layer.id === "metro-stations-hit"
-        );
-        if (stF?.properties?.id) {
-          const st = stationMap.get(String(stF.properties.id));
-          if (st) {
-            setHoveredStation({
-              name: st.name,
-              x: e.point.x,
-              y: e.point.y,
-            });
+        if (modeRef.current === "metro") {
+          const tr = features.find((f) => f.layer.id === "metro-trains-hit");
+          if (tr?.properties?.tripId) {
+            hoveredVehicleRef.current = String(tr.properties.tripId);
+            setHoveredStopName(null);
+            updateFloatingLabel();
             return;
+          }
+          hoveredVehicleRef.current = null;
+          updateFloatingLabel();
+          const st = features.find((f) => f.layer.id === "metro-stations-hit");
+          if (st?.properties?.id) {
+            const found = stationMap.get(String(st.properties.id));
+            if (found) {
+              setHoveredStopName({ name: found.name, x: e.point.x, y: e.point.y });
+              return;
+            }
+          }
+        } else {
+          const v = features.find((f) => f.layer.id === "stcp-vehicles-hit");
+          if (v?.properties?.vehicleId) {
+            hoveredVehicleRef.current = String(v.properties.vehicleId);
+            setHoveredStopName(null);
+            updateFloatingLabel();
+            return;
+          }
+          hoveredVehicleRef.current = null;
+          updateFloatingLabel();
+          const st = features.find((f) => f.layer.id === "stcp-stops-hit");
+          if (st?.properties?.id) {
+            const found = stcpStopMap.get(String(st.properties.id));
+            if (found) {
+              setHoveredStopName({ name: found.name, x: e.point.x, y: e.point.y });
+              return;
+            }
           }
         }
       } else {
         map.getCanvas().style.cursor = "";
-        hoveredTrainRef.current = null;
+        hoveredVehicleRef.current = null;
         updateFloatingLabel();
-        setHoveredStation(null);
+        setHoveredStopName(null);
       }
     };
 
     const handleMouseLeave = () => {
       map.getCanvas().style.cursor = "";
-      hoveredTrainRef.current = null;
-      setHoveredStation(null);
+      hoveredVehicleRef.current = null;
+      setHoveredStopName(null);
       updateFloatingLabel();
     };
 
-    const handleCameraMove = () => {
-      updateFloatingLabel();
-    };
+    const handleCameraMove = () => updateFloatingLabel();
 
     const canvas = map.getCanvas();
     map.on("style.load", handleStyleLoad);
@@ -955,6 +1511,24 @@ export default function MetroMap({
     };
   }, []);
 
+  // Switch layer visibility cleanly on mode toggle (Metro <-> STCP)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    const metroVis = mode === "metro" ? "visible" : "none";
+    const stcpVis = mode === "stcp" ? "visible" : "none";
+    for (const id of METRO_LAYER_IDS) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", metroVis);
+    }
+    for (const id of STCP_LAYER_IDS) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", stcpVis);
+    }
+    hoveredVehicleRef.current = null;
+    setHoveredStopName(null);
+    setFloatingLabel(null);
+    map.triggerRepaint();
+  }, [mode]);
+
   // Toggle 2D / 3D perspective smoothly
   useEffect(() => {
     const map = mapRef.current;
@@ -971,40 +1545,76 @@ export default function MetroMap({
     });
   }, [is3D]);
 
-  // Sync line filters & visible stations/trains immediately
+  // Sync Metro line filters
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loadedRef.current) return;
-
     const filter: maplibregl.FilterSpecification = [
       "in",
       ["get", "lineId"],
       ["literal", [...visibleLines]],
     ];
-    for (const layerId of ["metro-lines-base", "metro-lines-core"]) {
-      if (map.getLayer(layerId)) {
-        map.setFilter(layerId, filter);
-      }
+    for (const id of ["metro-lines-base", "metro-lines-core"]) {
+      if (map.getLayer(id)) map.setFilter(id, filter);
     }
-    const stationSrc = map.getSource("metro-stations") as
-      | GeoJSONSource
-      | undefined;
-    if (stationSrc) {
-      stationSrc.setData(buildStationsGeoJson(visibleLines));
-    }
-
+    const stationSrc = map.getSource("metro-stations") as GeoJSONSource | undefined;
+    if (stationSrc) stationSrc.setData(buildStationsGeoJson(visibleLines));
     const active = computeActiveTrains(simSecRef.current, visibleLines);
     activeTrainsRef.current = active;
-
     const trainSrc = map.getSource("metro-trains") as GeoJSONSource | undefined;
-    if (trainSrc) {
-      trainSrc.setData(buildTrainsPointsGeoJson(active));
-    }
+    if (trainSrc) trainSrc.setData(buildTrainsPointsGeoJson(active));
     onTickRef.current(simSecRef.current, active);
     map.triggerRepaint();
   }, [visibleLines]);
 
-  // Sync selected station highlight
+  // Sync STCP line filters & live vehicles
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    const filter: maplibregl.FilterSpecification = [
+      "in",
+      ["get", "lineId"],
+      ["literal", [...visibleStcpLines]],
+    ];
+    for (const id of ["stcp-lines-base", "stcp-lines-core"]) {
+      if (map.getLayer(id)) map.setFilter(id, filter);
+    }
+    const stopsSrc = map.getSource("stcp-stops") as GeoJSONSource | undefined;
+    if (stopsSrc) stopsSrc.setData(buildStcpStopsGeoJson(visibleStcpLines));
+
+    const { vehicles, effectiveSource } =
+      stcpSource === "live_gps" && liveStcpVehicles.length > 0
+        ? (() => {
+            const mapped = mapLiveStcpVehicles(
+              liveStcpVehicles,
+              visibleStcpLines
+            );
+            return mapped.length > 0
+              ? { vehicles: mapped, effectiveSource: "live_gps" as StcpDataSource }
+              : {
+                  vehicles: computeSimulatedStcpVehicles(
+                    simSecRef.current,
+                    visibleStcpLines
+                  ),
+                  effectiveSource: "schedule_sim" as StcpDataSource,
+                };
+          })()
+        : {
+            vehicles: computeSimulatedStcpVehicles(
+              simSecRef.current,
+              visibleStcpLines
+            ),
+            effectiveSource: "schedule_sim" as StcpDataSource,
+          };
+
+    activeStcpRef.current = vehicles;
+    const busSrc = map.getSource("stcp-vehicles") as GeoJSONSource | undefined;
+    if (busSrc) busSrc.setData(buildStcpVehiclesGeoJson(vehicles));
+    onStcpTickRef.current(simSecRef.current, vehicles, effectiveSource);
+    map.triggerRepaint();
+  }, [visibleStcpLines, liveStcpVehicles, stcpSource]);
+
+  // Sync selection highlights
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loadedRef.current) return;
@@ -1017,7 +1627,6 @@ export default function MetroMap({
     }
   }, [selectedStationId]);
 
-  // Sync selected train highlight
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loadedRef.current) return;
@@ -1030,7 +1639,31 @@ export default function MetroMap({
     }
   }, [selectedTrainId]);
 
-  // Handle imperative flyTo requests
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    if (map.getLayer("stcp-vehicles-selected")) {
+      map.setFilter("stcp-vehicles-selected", [
+        "==",
+        ["get", "vehicleId"],
+        selectedStcpVehicleId ?? "",
+      ]);
+    }
+  }, [selectedStcpVehicleId]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    if (map.getLayer("stcp-stops-selected")) {
+      map.setFilter("stcp-stops-selected", [
+        "==",
+        ["get", "id"],
+        selectedStcpStopId ?? "",
+      ]);
+    }
+  }, [selectedStcpStopId]);
+
+  // Handle flyTo requests
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !flyToRequest) return;
@@ -1045,51 +1678,41 @@ export default function MetroMap({
     });
   }, [flyToRequest, is3D]);
 
-  const floatingLine = floatingTrainLabel
-    ? lineMap.get(floatingTrainLabel.lineId)
-    : null;
-
   return (
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
 
-      {/* Desktop hover station tooltip */}
-      {hoveredStation && !floatingTrainLabel && (
+      {hoveredStopName && !floatingLabel && (
         <div
           className="pointer-events-none absolute z-10 hidden -translate-x-1/2 -translate-y-full rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md md:block"
-          style={{
-            left: hoveredStation.x,
-            top: hoveredStation.y - 14,
-          }}
+          style={{ left: hoveredStopName.x, top: hoveredStopName.y - 14 }}
         >
-          {hoveredStation.name}
+          {hoveredStopName.name}
         </div>
       )}
 
-      {/* White floating status pill above selected or hovered train */}
-      {floatingTrainLabel && (
+      {floatingLabel && (
         <div
           className="pointer-events-none absolute z-20 flex -translate-x-1/2 -translate-y-full items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md"
-          style={{
-            left: floatingTrainLabel.x,
-            top: floatingTrainLabel.y - 36,
-          }}
+          style={{ left: floatingLabel.x, top: floatingLabel.y - 36 }}
         >
           <span
-            className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full text-[9px] font-extrabold"
+            className={`flex shrink-0 items-center justify-center rounded-full text-[9px] font-extrabold ${
+              floatingLabel.isPill ? "h-4.5 px-1.5" : "h-4.5 w-4.5"
+            }`}
             style={{
-              backgroundColor: floatingLine?.color ?? "#0f172a",
-              color: floatingLine?.textColor ?? "#FFFFFF",
+              backgroundColor: floatingLabel.badgeBg,
+              color: floatingLabel.badgeColor,
             }}
           >
-            {floatingTrainLabel.lineId}
+            {floatingLabel.badgeText}
           </span>
           <span className="max-w-[140px] truncate font-semibold text-slate-900">
-            {floatingTrainLabel.stationName}
+            {floatingLabel.stationName}
           </span>
           <span className="text-slate-400">·</span>
           <span className="whitespace-nowrap tabular-nums text-slate-600">
-            {floatingTrainLabel.subtitle}
+            {floatingLabel.subtitle}
           </span>
         </div>
       )}

@@ -1,0 +1,192 @@
+[
+  {
+    "id": "200",
+    "name": "Bolhão – Castelo do Queijo",
+    "color": "#0284c7",
+    "terminals": ["Bolhão", "Castelo do Queijo"],
+    "headwayMin": 9,
+    "stops": [
+      { "id": "stcp_bolhao", "name": "Bolhão", "lat": 41.14998, "lng": -8.60618 },
+      { "id": "stcp_aliados", "name": "Aliados", "lat": 41.14862, "lng": -8.61082 },
+      { "id": "stcp_cordoaria", "name": "Cordoaria", "lat": 41.14625, "lng": -8.61645 },
+      { "id": "stcp_palacio_cristal", "name": "Palácio de Cristal", "lat": 41.14875, "lng": -8.62515 },
+      { "id": "stcp_casa_musica", "name": "Casa da Música", "lat": 41.15835, "lng": -8.62905 },
+      { "id": "stcp_pinheiro_manso", "name": "Pinheiro Manso", "lat": 41.16125, "lng": -8.64585 },
+      { "id": "stcp_av_boavista_parque", "name": "Parque da Cidade", "lat": 41.16665, "lng": -8.67085 },
+      { "id": "stcp_castelo_queijo", "name": "Castelo do Queijo", "lat": 41.16845, "lng": -8.68945 }
+    ],
+    "shape": [
+      [-8.60618, 41.14998],
+      [-8.61082, 41.14862],
+      [-8.61645, 41.14625],
+      [-8.6208, 41.1474],
+      [-8.62515, 41.14875],
+      [-8.6276, 41.1536],
+      [-8.62905, 41.15835],
+      [-8.6368, 41.1597],
+      [-8.64585, 41.16125],
+      [-8.6584, 41.1642],
+      [-8.67085, 41.16665],
+      [-8.6812, 41.1678],
+      [-8.68945, 41.16845]
+    ]
+  },
+  {
+    "id": "205",
+    "name": "Campanhã – Castelo do Queijo",
+    "color": "#0369a1",
+    "terminals": ["Campanhã", "Castelo do Queijo"],
+    "headwayMin": 10,
+    "stops": [
+      { "id": "stcp_campanha", "name": "Campanhã", "lat": 41.15064, "lng": -8.58562 },
+      { "id": "stcp_antao_rocha", "name": "Antas / Dragão", "lat": 41.16125, "lng": -8.58345 },
+      { "id": "stcp_areosa", "name": "Areosa", "lat": 41.18065, "lng": -8.58615 },
+      { "id": "stcp_hosp_sao_joao", "name": "Hospital São João", "lat": 41.18288, "lng": -8.60198 },
+      { "id": "stcp_amieiro", "name": "Monte dos Burgos", "lat": 41.18265, "lng": -8.63185 },
+      { "id": "stcp_prel", "name": "Prelada / Viso", "lat": 41.17985, "lng": -8.64885 },
+      { "id": "stcp_fonte_moura", "name": "Fonte da Moura", "lat": 41.17315, "lng": -8.66845 },
+      { "id": "stcp_castelo_queijo", "name": "Castelo do Queijo", "lat": 41.16845, "lng": -8.68945 }
+    ],
+    "shape": [
+      [-8.58562, 41.15064],
+      [-8.5838, 41.1558],
+      [-8.58345, 41.16125],
+      [-8.5844, 41.1712],
+      [-8.58615, 41.18065],
+      [-8.5942, 41.1824],
+      [-8.60198, 41.18288],
+      [-8.6175, 41.1831],
+      [-8.63185, 41.18265],
+      [-8.64885, 41.17985],
+      [-8.6592, 41.1765],
+      [-8.66845, 41.17315],
+      [-8.6795, 41.1704],
+      [-8.68945, 41.16845]
+    ]
+  },
+  {
+    "id": "500",
+    "name": "Praça da Liberdade – Matosinhos Mercado",
+    "color": "#0ea5e9",
+    "terminals": ["Pr. da Liberdade", "Matosinhos Mercado"],
+    "headwayMin": 11,
+    "stops": [
+      { "id": "stcp_liberdade", "name": "Pr. da Liberdade", "lat": 41.14645, "lng": -8.61135 },
+      { "id": "stcp_ribeira", "name": "Ribeira", "lat": 41.14085, "lng": -8.61345 },
+      { "id": "stcp_alfandega", "name": "Alfândega", "lat": 41.14265, "lng": -8.62245 },
+      { "id": "stcp_massarelos", "name": "Massarelos", "lat": 41.14765, "lng": -8.63265 },
+      { "id": "stcp_fluvial", "name": "Fluvial", "lat": 41.14895, "lng": -8.65625 },
+      { "id": "stcp_foz_castelo", "name": "Foz do Douro", "lat": 41.15365, "lng": -8.67525 },
+      { "id": "stcp_homem_leme", "name": "Homem do Leme", "lat": 41.16125, "lng": -8.68445 },
+      { "id": "stcp_castelo_queijo", "name": "Castelo do Queijo", "lat": 41.16845, "lng": -8.68945 },
+      { "id": "stcp_matosinhos_praia", "name": "Matosinhos Praia", "lat": 41.17635, "lng": -8.69085 },
+      { "id": "stcp_matosinhos_mercado", "name": "Matosinhos Mercado", "lat": 41.18562, "lng": -8.69298 }
+    ],
+    "shape": [
+      [-8.61135, 41.14645],
+      [-8.6122, 41.1432],
+      [-8.61345, 41.14085],
+      [-8.6182, 41.1415],
+      [-8.62245, 41.14265],
+      [-8.6282, 41.1456],
+      [-8.63265, 41.14765],
+      [-8.6442, 41.1478],
+      [-8.65625, 41.14895],
+      [-8.6678, 41.1508],
+      [-8.67525, 41.15365],
+      [-8.6808, 41.1574],
+      [-8.68445, 41.16125],
+      [-8.6876, 41.1648],
+      [-8.68945, 41.16845],
+      [-8.69085, 41.17635],
+      [-8.6932, 41.1812],
+      [-8.69298, 41.18562]
+    ]
+  },
+  {
+    "id": "900",
+    "name": "Trindade – Santo Ovídio",
+    "color": "#2563eb",
+    "terminals": ["Trindade", "Santo Ovídio"],
+    "headwayMin": 12,
+    "stops": [
+      { "id": "stcp_trindade", "name": "Trindade", "lat": 41.15188, "lng": -8.60986 },
+      { "id": "stcp_aliados", "name": "Aliados", "lat": 41.14862, "lng": -8.61082 },
+      { "id": "stcp_sao_bento", "name": "São Bento", "lat": 41.14535, "lng": -8.61028 },
+      { "id": "stcp_cais_gaia", "name": "Cais de Gaia", "lat": 41.13785, "lng": -8.61345 },
+      { "id": "stcp_general_torres", "name": "General Torres", "lat": 41.13325, "lng": -8.60795 },
+      { "id": "stcp_camara_gaia", "name": "Câmara de Gaia", "lat": 41.12938, "lng": -8.60598 },
+      { "id": "stcp_el_corte", "name": "D. João II", "lat": 41.12028, "lng": -8.60582 },
+      { "id": "stcp_santo_ovidio", "name": "Santo Ovídio", "lat": 41.11572, "lng": -8.60638 }
+    ],
+    "shape": [
+      [-8.60986, 41.15188],
+      [-8.61082, 41.14862],
+      [-8.61028, 41.14535],
+      [-8.6106, 41.1408],
+      [-8.61345, 41.13785],
+      [-8.6105, 41.1356],
+      [-8.60795, 41.13325],
+      [-8.60598, 41.12938],
+      [-8.60582, 41.12028],
+      [-8.60638, 41.11572]
+    ]
+  },
+  {
+    "id": "600",
+    "name": "Aliados – Maia (Barca)",
+    "color": "#0d9488",
+    "terminals": ["Aliados", "Maia"],
+    "headwayMin": 14,
+    "stops": [
+      { "id": "stcp_aliados", "name": "Aliados", "lat": 41.14862, "lng": -8.61082 },
+      { "id": "stcp_marques", "name": "Marquês", "lat": 41.16132, "lng": -8.60428 },
+      { "id": "stcp_constituicao", "name": "Constituição", "lat": 41.16565, "lng": -8.61325 },
+      { "id": "stcp_amial", "name": "Amial", "lat": 41.18225, "lng": -8.61485 },
+      { "id": "stcp_pedroucos", "name": "Águas Santas", "lat": 41.20165, "lng": -8.60845 },
+      { "id": "stcp_maia_centro", "name": "Maia (Fórum)", "lat": 41.23368, "lng": -8.62168 }
+    ],
+    "shape": [
+      [-8.61082, 41.14862],
+      [-8.6088, 41.1552],
+      [-8.60428, 41.16132],
+      [-8.6094, 41.1638],
+      [-8.61325, 41.16565],
+      [-8.6142, 41.1742],
+      [-8.61485, 41.18225],
+      [-8.6122, 41.1924],
+      [-8.60845, 41.20165],
+      [-8.6148, 41.2175],
+      [-8.62168, 41.23368]
+    ]
+  },
+  {
+    "id": "700",
+    "name": "Bolhão – Campo (Valongo)",
+    "color": "#475569",
+    "terminals": ["Bolhão", "Campo"],
+    "headwayMin": 14,
+    "stops": [
+      { "id": "stcp_bolhao", "name": "Bolhão", "lat": 41.14998, "lng": -8.60618 },
+      { "id": "stcp_campo24", "name": "Campo 24 de Agosto", "lat": 41.14893, "lng": -8.59881 },
+      { "id": "stcp_campanha", "name": "Campanhã", "lat": 41.15064, "lng": -8.58562 },
+      { "id": "stcp_corujeira", "name": "Corujeira / Contumil", "lat": 41.16618, "lng": -8.57428 },
+      { "id": "stcp_rio_tinto", "name": "Rio Tinto", "lat": 41.17958, "lng": -8.54998 },
+      { "id": "stcp_ermesinde_sul", "name": "Baguim", "lat": 41.18192, "lng": -8.53268 },
+      { "id": "stcp_valongo_campo", "name": "Campo (Valongo)", "lat": 41.18125, "lng": -8.50185 }
+    ],
+    "shape": [
+      [-8.60618, 41.14998],
+      [-8.59881, 41.14893],
+      [-8.5922, 41.1498],
+      [-8.58562, 41.15064],
+      [-8.5802, 41.1585],
+      [-8.57428, 41.16618],
+      [-8.5625, 41.1734],
+      [-8.54998, 41.17958],
+      [-8.53268, 41.18192],
+      [-8.5168, 41.1818],
+      [-8.50185, 41.18125]
+    ]
+  }
+]

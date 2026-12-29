@@ -1,0 +1,366 @@
+import stcpLinesRaw from "@/data/stcp-lines.json";
+import type {
+  RawLiveStcpVehicle,
+  StcpLine,
+  StcpStopWithLines,
+  StcpVehicle,
+} from "@/types/stcp";
+
+export const stcpLines: StcpLine[] = stcpLinesRaw as StcpLine[];
+
+export const stcpLineMap = new Map<string, StcpLine>(
+  stcpLines.map((l) => [l.id, l])
+);
+
+const EARTH_RADIUS_M = 6371000;
+const DAY_SEC = 86400;
+const STOP_DWELL_SEC = 15;
+const BUS_AVG_SPEED_MS = 6.2; // ~22 km/h urban average
+
+function toRad(d: number): number {
+  return (d * Math.PI) / 180;
+}
+function toDeg(r: number): number {
+  return (r * 180) / Math.PI;
+}
+
+function haversineMeters(
+  lng1: number,
+  lat1: number,
+  lng2: number,
+  lat2: number
+): number {
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_RADIUS_M * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function computeBearing(
+  lng1: number,
+  lat1: number,
+  lng2: number,
+  lat2: number
+): number {
+  const phi1 = toRad(lat1);
+  const phi2 = toRad(lat2);
+  const dLambda = toRad(lng2 - lng1);
+  const y = Math.sin(dLambda) * Math.cos(phi2);
+  const x =
+    Math.cos(phi1) * Math.sin(phi2) -
+    Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLambda);
+  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+}
+
+interface PrecomputedSeg {
+  coords: [number, number][];
+  cumDist: number[];
+  totalDist: number;
+}
+
+interface PrecomputedStcpDirection {
+  lineId: string;
+  direction: 0 | 1;
+  headsign: string;
+  stops: StcpLine["stops"];
+  segments: PrecomputedSeg[];
+  arrivalOffsetsSec: number[];
+  totalDurationSec: number;
+}
+
+function buildSegment(coords: [number, number][]): PrecomputedSeg {
+  const cumDist = [0];
+  let total = 0;
+  for (let i = 1; i < coords.length; i++) {
+    total += haversineMeters(
+      coords[i - 1][0],
+      coords[i - 1][1],
+      coords[i][0],
+      coords[i][1]
+    );
+    cumDist.push(total);
+  }
+  return { coords, cumDist, totalDist: total };
+}
+
+function precomputeDirection(
+  line: StcpLine,
+  direction: 0 | 1
+): PrecomputedStcpDirection {
+  const stops = direction === 0 ? line.stops : [...line.stops].reverse();
+  const shape = direction === 0 ? line.shape : [...line.shape].reverse();
+
+  const matchIndices: number[] = [];
+  let cursor = 0;
+  for (const st of stops) {
+    let bestIdx = cursor;
+    let bestDist = Infinity;
+    for (let i = cursor; i < shape.length; i++) {
+      const d = haversineMeters(shape[i][0], shape[i][1], st.lng, st.lat);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+        if (d < 2) break;
+      }
+    }
+    matchIndices.push(bestIdx);
+    cursor = bestIdx;
+  }
+
+  const segments: PrecomputedSeg[] = [];
+  const arrivalOffsetsSec: number[] = [0];
+
+  for (let i = 0; i < stops.length - 1; i++) {
+    const idxA = matchIndices[i];
+    const idxB = matchIndices[i + 1];
+    const coords =
+      idxB > idxA
+        ? shape.slice(idxA, idxB + 1)
+        : [
+            [stops[i].lng, stops[i].lat] as [number, number],
+            [stops[i + 1].lng, stops[i + 1].lat] as [number, number],
+          ];
+    const seg = buildSegment(coords);
+    segments.push(seg);
+    const travelSec = Math.max(55, Math.round(seg.totalDist / BUS_AVG_SPEED_MS));
+    const prevDep = arrivalOffsetsSec[i] + STOP_DWELL_SEC;
+    arrivalOffsetsSec.push(prevDep + travelSec);
+  }
+
+  const lastArr = arrivalOffsetsSec[arrivalOffsetsSec.length - 1];
+  return {
+    lineId: line.id,
+    direction,
+    headsign: stops[stops.length - 1].name,
+    stops,
+    segments,
+    arrivalOffsetsSec,
+    totalDurationSec: lastArr + STOP_DWELL_SEC,
+  };
+}
+
+const precomputedDirections: PrecomputedStcpDirection[] = [];
+for (const line of stcpLines) {
+  precomputedDirections.push(precomputeDirection(line, 0));
+  precomputedDirections.push(precomputeDirection(line, 1));
+}
+
+// Deduplicated stops across all STCP lines
+export const allStcpStops: StcpStopWithLines[] = (() => {
+  const map = new Map<string, StcpStopWithLines>();
+  for (const line of stcpLines) {
+    for (const stop of line.stops) {
+      const existing = map.get(stop.id);
+      if (existing) {
+        if (!existing.lines.includes(line.id)) existing.lines.push(line.id);
+      } else {
+        map.set(stop.id, { ...stop, lines: [line.id] });
+      }
+    }
+  }
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "pt"));
+})();
+
+export const stcpStopMap = new Map<string, StcpStopWithLines>(
+  allStcpStops.map((s) => [s.id, s])
+);
+
+function interpolateSegment(
+  seg: PrecomputedSeg,
+  fraction: number
+): { lng: number; lat: number; bearing: number } {
+  const clamped = Math.max(0, Math.min(1, fraction));
+  const { coords, cumDist, totalDist } = seg;
+  if (coords.length < 2 || totalDist <= 0.1) {
+    return { lng: coords[0][0], lat: coords[0][1], bearing: 0 };
+  }
+  const target = clamped * totalDist;
+  for (let i = 1; i < coords.length; i++) {
+    if (cumDist[i] >= target || i === coords.length - 1) {
+      const prevD = cumDist[i - 1];
+      const segD = Math.max(0.001, cumDist[i] - prevD);
+      const t = Math.max(0, Math.min(1, (target - prevD) / segD));
+      const [lng1, lat1] = coords[i - 1];
+      const [lng2, lat2] = coords[i];
+      return {
+        lng: lng1 + (lng2 - lng1) * t,
+        lat: lat1 + (lat2 - lat1) * t,
+        bearing: computeBearing(lng1, lat1, lng2, lat2),
+      };
+    }
+  }
+  const last = coords[coords.length - 1];
+  const prev = coords[coords.length - 2];
+  return {
+    lng: last[0],
+    lat: last[1],
+    bearing: computeBearing(prev[0], prev[1], last[0], last[1]),
+  };
+}
+
+export function computeSimulatedStcpVehicles(
+  nowSec: number,
+  visibleLines?: Set<string>
+): StcpVehicle[] {
+  const nowNorm = ((nowSec % DAY_SEC) + DAY_SEC) % DAY_SEC;
+  const result: StcpVehicle[] = [];
+
+  for (const dir of precomputedDirections) {
+    if (visibleLines && !visibleLines.has(dir.lineId)) continue;
+    const line = stcpLineMap.get(dir.lineId);
+    if (!line) continue;
+
+    const headwaySec = line.headwayMin * 60;
+    const phase = dir.direction === 1 ? Math.round(headwaySec / 2) : 0;
+
+    for (const dayOffset of [-DAY_SEC, 0, DAY_SEC]) {
+      let tripIdx = 0;
+      for (let dep = phase; dep < DAY_SEC; dep += headwaySec) {
+        const t = nowNorm - (dep + dayOffset);
+        tripIdx += 1;
+        if (t < 0 || t >= dir.totalDurationSec) continue;
+
+        const lastIdx = dir.stops.length - 1;
+        for (let i = 0; i <= lastIdx; i++) {
+          const arrI = dir.arrivalOffsetsSec[i];
+          const depI = arrI + STOP_DWELL_SEC;
+
+          if (t >= arrI && t <= depI) {
+            const st = dir.stops[i];
+            const nextSt = dir.stops[Math.min(i + 1, lastIdx)];
+            const prevSt = dir.stops[Math.max(i - 1, 0)];
+            const bearing =
+              i < lastIdx
+                ? interpolateSegment(dir.segments[i], 0).bearing
+                : interpolateSegment(dir.segments[i - 1], 1).bearing;
+
+            result.push({
+              id: `sim_${dir.lineId}_${dir.direction}_${tripIdx}`,
+              fleetId: `${dir.lineId}-${String(tripIdx).padStart(2, "0")}`,
+              lineId: dir.lineId,
+              direction: dir.direction,
+              headsign: dir.headsign,
+              lat: st.lat,
+              lng: st.lng,
+              bearing,
+              status: "stopped",
+              fromStopName: i < lastIdx ? st.name : prevSt.name,
+              toStopName: i < lastIdx ? nextSt.name : st.name,
+              distanceToNextM: 0,
+              etaNextSec: Math.max(0, Math.ceil(depI - t)),
+              segmentProgress: i < lastIdx ? 0 : 1,
+              source: "schedule_sim",
+            });
+            break;
+          }
+
+          if (i < lastIdx) {
+            const nextArr = dir.arrivalOffsetsSec[i + 1];
+            if (t > depI && t < nextArr) {
+              const span = Math.max(1, nextArr - depI);
+              const u = (t - depI) / span;
+              const eased =
+                0.25 * (0.5 - 0.5 * Math.cos(Math.PI * u)) + 0.75 * u;
+              const interp = interpolateSegment(dir.segments[i], eased);
+              const distLeft = Math.max(
+                10,
+                Math.round(dir.segments[i].totalDist * (1 - eased))
+              );
+
+              result.push({
+                id: `sim_${dir.lineId}_${dir.direction}_${tripIdx}`,
+                fleetId: `${dir.lineId}-${String(tripIdx).padStart(2, "0")}`,
+                lineId: dir.lineId,
+                direction: dir.direction,
+                headsign: dir.headsign,
+                lat: interp.lat,
+                lng: interp.lng,
+                bearing: interp.bearing,
+                status: "moving",
+                fromStopName: dir.stops[i].name,
+                toStopName: dir.stops[i + 1].name,
+                distanceToNextM: distLeft,
+                etaNextSec: Math.max(1, Math.ceil(nextArr - t)),
+                segmentProgress: u,
+                source: "schedule_sim",
+              });
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return result;
+}
+
+export function mapLiveStcpVehicles(
+  rawVehicles: RawLiveStcpVehicle[],
+  visibleLines?: Set<string>
+): StcpVehicle[] {
+  const mapped: StcpVehicle[] = [];
+
+  for (const raw of rawVehicles) {
+    if (visibleLines && !visibleLines.has(raw.lineId)) continue;
+    const line = stcpLineMap.get(raw.lineId);
+    if (!line) continue;
+
+    const dir = precomputedDirections.find(
+      (d) => d.lineId === raw.lineId && d.direction === raw.direction
+    );
+    if (!dir || dir.stops.length < 2) continue;
+
+    // Infer closest stop along the route
+    let bestStopIdx = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < dir.stops.length; i++) {
+      const d = haversineMeters(
+        raw.lng,
+        raw.lat,
+        dir.stops[i].lng,
+        dir.stops[i].lat
+      );
+      if (d < bestDist) {
+        bestDist = d;
+        bestStopIdx = i;
+      }
+    }
+
+    const lastIdx = dir.stops.length - 1;
+    const isStopped = raw.speedMs < 0.8 && bestDist < 120;
+    const fromIdx = Math.min(bestStopIdx, Math.max(0, lastIdx - 1));
+    const toIdx = Math.min(fromIdx + 1, lastIdx);
+
+    const distToNext = haversineMeters(
+      raw.lng,
+      raw.lat,
+      dir.stops[toIdx].lng,
+      dir.stops[toIdx].lat
+    );
+    const speedEst = Math.max(raw.speedMs, BUS_AVG_SPEED_MS);
+    const etaSec = isStopped ? 10 : Math.max(5, Math.round(distToNext / speedEst));
+
+    mapped.push({
+      id: raw.id,
+      fleetId: raw.fleetId,
+      lineId: raw.lineId,
+      direction: raw.direction,
+      headsign: dir.headsign,
+      lat: raw.lat,
+      lng: raw.lng,
+      bearing: raw.bearing,
+      status: isStopped ? "stopped" : "moving",
+      fromStopName: dir.stops[fromIdx].name,
+      toStopName: dir.stops[toIdx].name,
+      distanceToNextM: isStopped ? 0 : Math.round(distToNext),
+      etaNextSec: etaSec,
+      segmentProgress: isStopped ? 0 : 0.5,
+      source: "live_gps",
+    });
+  }
+
+  return mapped;
+}
