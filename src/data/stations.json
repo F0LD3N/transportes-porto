@@ -1,0 +1,983 @@
+[
+  {
+    "id": "estadio_dragao",
+    "name": "Estádio do Dragão",
+    "lat": 41.16048,
+    "lng": -8.58195,
+    "lines": [
+      "A",
+      "B",
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": true
+  },
+  {
+    "id": "campanha",
+    "name": "Campanhã",
+    "lat": 41.15064,
+    "lng": -8.58562,
+    "lines": [
+      "A",
+      "B",
+      "C",
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": true
+  },
+  {
+    "id": "heroismo",
+    "name": "Heroísmo",
+    "lat": 41.14658,
+    "lng": -8.59315,
+    "lines": [
+      "A",
+      "B",
+      "C",
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": true
+  },
+  {
+    "id": "campo_24_agosto",
+    "name": "Campo 24 de Agosto",
+    "lat": 41.14893,
+    "lng": -8.59881,
+    "lines": [
+      "A",
+      "B",
+      "C",
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": true
+  },
+  {
+    "id": "bolhao",
+    "name": "Bolhão",
+    "lat": 41.14998,
+    "lng": -8.60618,
+    "lines": [
+      "A",
+      "B",
+      "C",
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": true
+  },
+  {
+    "id": "trindade",
+    "name": "Trindade",
+    "lat": 41.15188,
+    "lng": -8.60986,
+    "lines": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": true
+  },
+  {
+    "id": "lapa",
+    "name": "Lapa",
+    "lat": 41.15742,
+    "lng": -8.61715,
+    "lines": [
+      "A",
+      "B",
+      "C",
+      "E",
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": true
+  },
+  {
+    "id": "carolina_michaelis",
+    "name": "Carolina Michaelis",
+    "lat": 41.15855,
+    "lng": -8.62235,
+    "lines": [
+      "A",
+      "B",
+      "C",
+      "E",
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": true
+  },
+  {
+    "id": "casa_musica",
+    "name": "Casa da Música",
+    "lat": 41.16048,
+    "lng": -8.62902,
+    "lines": [
+      "A",
+      "B",
+      "C",
+      "E",
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": true
+  },
+  {
+    "id": "francos",
+    "name": "Francos",
+    "lat": 41.16565,
+    "lng": -8.63682,
+    "lines": [
+      "A",
+      "B",
+      "C",
+      "E",
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": true
+  },
+  {
+    "id": "ramalde",
+    "name": "Ramalde",
+    "lat": 41.17268,
+    "lng": -8.64272,
+    "lines": [
+      "A",
+      "B",
+      "C",
+      "E",
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": true
+  },
+  {
+    "id": "viso",
+    "name": "Viso",
+    "lat": 41.17812,
+    "lng": -8.64762,
+    "lines": [
+      "A",
+      "B",
+      "C",
+      "E",
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": true
+  },
+  {
+    "id": "sete_bicas",
+    "name": "Sete Bicas",
+    "lat": 41.18285,
+    "lng": -8.65125,
+    "lines": [
+      "A",
+      "B",
+      "C",
+      "E",
+      "F"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": true
+  },
+  {
+    "id": "senhora_hora",
+    "name": "Senhora da Hora",
+    "lat": 41.18792,
+    "lng": -8.65432,
+    "lines": [
+      "A",
+      "B",
+      "C",
+      "E",
+      "F"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": true
+  },
+  {
+    "id": "vasco_gama",
+    "name": "Vasco da Gama",
+    "lat": 41.18735,
+    "lng": -8.66262,
+    "lines": [
+      "A"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": false
+  },
+  {
+    "id": "estadio_mar",
+    "name": "Estádio do Mar",
+    "lat": 41.18468,
+    "lng": -8.67082,
+    "lines": [
+      "A"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": false
+  },
+  {
+    "id": "pedro_hispano",
+    "name": "Pedro Hispano",
+    "lat": 41.18195,
+    "lng": -8.67665,
+    "lines": [
+      "A"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": false
+  },
+  {
+    "id": "parque_real",
+    "name": "Parque de Real",
+    "lat": 41.18065,
+    "lng": -8.68152,
+    "lines": [
+      "A"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": false
+  },
+  {
+    "id": "camara_matosinhos",
+    "name": "Câmara de Matosinhos",
+    "lat": 41.18218,
+    "lng": -8.68818,
+    "lines": [
+      "A"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": false
+  },
+  {
+    "id": "matosinhos_sul",
+    "name": "Matosinhos Sul",
+    "lat": 41.17635,
+    "lng": -8.68978,
+    "lines": [
+      "A"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": false
+  },
+  {
+    "id": "brito_capelo",
+    "name": "Brito Capelo",
+    "lat": 41.17972,
+    "lng": -8.69395,
+    "lines": [
+      "A"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": false
+  },
+  {
+    "id": "mercado",
+    "name": "Mercado",
+    "lat": 41.18562,
+    "lng": -8.69298,
+    "lines": [
+      "A"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": false
+  },
+  {
+    "id": "senhor_matosinhos",
+    "name": "Senhor de Matosinhos",
+    "lat": 41.18868,
+    "lng": -8.68528,
+    "lines": [
+      "A"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": false
+  },
+  {
+    "id": "fonte_cuco",
+    "name": "Fonte do Cuco",
+    "lat": 41.19665,
+    "lng": -8.65268,
+    "lines": [
+      "B",
+      "C",
+      "E"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": true
+  },
+  {
+    "id": "custoias",
+    "name": "Custóias",
+    "lat": 41.20368,
+    "lng": -8.64945,
+    "lines": [
+      "B",
+      "E"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": true
+  },
+  {
+    "id": "esposade",
+    "name": "Esposade",
+    "lat": 41.21025,
+    "lng": -8.64682,
+    "lines": [
+      "B",
+      "E"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": true
+  },
+  {
+    "id": "crestins",
+    "name": "Crestins",
+    "lat": 41.21795,
+    "lng": -8.64415,
+    "lines": [
+      "B",
+      "E"
+    ],
+    "municipality": "Maia",
+    "isHub": true
+  },
+  {
+    "id": "verdes",
+    "name": "Verdes",
+    "lat": 41.22668,
+    "lng": -8.64905,
+    "lines": [
+      "B",
+      "E"
+    ],
+    "municipality": "Maia",
+    "isHub": true
+  },
+  {
+    "id": "botica",
+    "name": "Botica",
+    "lat": 41.23565,
+    "lng": -8.66262,
+    "lines": [
+      "E"
+    ],
+    "municipality": "Maia",
+    "isHub": false
+  },
+  {
+    "id": "aeroporto",
+    "name": "Aeroporto",
+    "lat": 41.23718,
+    "lng": -8.67042,
+    "lines": [
+      "E"
+    ],
+    "municipality": "Maia",
+    "isHub": true
+  },
+  {
+    "id": "pedras_rubras",
+    "name": "Pedras Rubras",
+    "lat": 41.24148,
+    "lng": -8.66125,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Maia",
+    "isHub": false
+  },
+  {
+    "id": "lidador",
+    "name": "Lidador",
+    "lat": 41.24852,
+    "lng": -8.66812,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Maia",
+    "isHub": false
+  },
+  {
+    "id": "vilar_pinheiro",
+    "name": "Vilar do Pinheiro",
+    "lat": 41.25712,
+    "lng": -8.67892,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Vila do Conde",
+    "isHub": false
+  },
+  {
+    "id": "modivas_sul",
+    "name": "Modivas Sul",
+    "lat": 41.27385,
+    "lng": -8.69145,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Vila do Conde",
+    "isHub": false
+  },
+  {
+    "id": "modivas_centro",
+    "name": "Modivas Centro",
+    "lat": 41.28162,
+    "lng": -8.69682,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Vila do Conde",
+    "isHub": false
+  },
+  {
+    "id": "vc_vilar",
+    "name": "Vila Chã",
+    "lat": 41.29485,
+    "lng": -8.71248,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Vila do Conde",
+    "isHub": false
+  },
+  {
+    "id": "mindelo",
+    "name": "Mindelo",
+    "lat": 41.31228,
+    "lng": -8.72355,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Vila do Conde",
+    "isHub": false
+  },
+  {
+    "id": "espaco_natureza",
+    "name": "Espaço Natureza",
+    "lat": 41.32042,
+    "lng": -8.72612,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Vila do Conde",
+    "isHub": false
+  },
+  {
+    "id": "varziela",
+    "name": "Varziela",
+    "lat": 41.33182,
+    "lng": -8.72845,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Vila do Conde",
+    "isHub": false
+  },
+  {
+    "id": "arvore",
+    "name": "Árvore",
+    "lat": 41.34015,
+    "lng": -8.73222,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Vila do Conde",
+    "isHub": false
+  },
+  {
+    "id": "azurara",
+    "name": "Azurara",
+    "lat": 41.34695,
+    "lng": -8.73938,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Vila do Conde",
+    "isHub": false
+  },
+  {
+    "id": "santa_clara",
+    "name": "Santa Clara",
+    "lat": 41.35185,
+    "lng": -8.74532,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Vila do Conde",
+    "isHub": false
+  },
+  {
+    "id": "vila_do_conde",
+    "name": "Vila do Conde",
+    "lat": 41.35782,
+    "lng": -8.74848,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Vila do Conde",
+    "isHub": false
+  },
+  {
+    "id": "portas_fronhas",
+    "name": "Portas Fronhas",
+    "lat": 41.36462,
+    "lng": -8.75245,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Vila do Conde",
+    "isHub": false
+  },
+  {
+    "id": "sao_bras",
+    "name": "São Brás",
+    "lat": 41.37095,
+    "lng": -8.75565,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Póvoa de Varzim",
+    "isHub": false
+  },
+  {
+    "id": "povoa_varzim",
+    "name": "Póvoa de Varzim",
+    "lat": 41.37828,
+    "lng": -8.75912,
+    "lines": [
+      "B"
+    ],
+    "municipality": "Póvoa de Varzim",
+    "isHub": false
+  },
+  {
+    "id": "candido_reis",
+    "name": "Cândido dos Reis",
+    "lat": 41.19822,
+    "lng": -8.64585,
+    "lines": [
+      "C"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": false
+  },
+  {
+    "id": "piedade",
+    "name": "Piedade",
+    "lat": 41.20438,
+    "lng": -8.64062,
+    "lines": [
+      "C"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": false
+  },
+  {
+    "id": "araujo",
+    "name": "Araújo",
+    "lat": 41.21165,
+    "lng": -8.63452,
+    "lines": [
+      "C"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": false
+  },
+  {
+    "id": "custio",
+    "name": "Custió",
+    "lat": 41.21792,
+    "lng": -8.63118,
+    "lines": [
+      "C"
+    ],
+    "municipality": "Matosinhos",
+    "isHub": false
+  },
+  {
+    "id": "parque_maia",
+    "name": "Parque Maia",
+    "lat": 41.22792,
+    "lng": -8.62518,
+    "lines": [
+      "C"
+    ],
+    "municipality": "Maia",
+    "isHub": false
+  },
+  {
+    "id": "forum_maia",
+    "name": "Fórum Maia",
+    "lat": 41.23368,
+    "lng": -8.62168,
+    "lines": [
+      "C"
+    ],
+    "municipality": "Maia",
+    "isHub": false
+  },
+  {
+    "id": "zona_industrial",
+    "name": "Zona Industrial",
+    "lat": 41.24212,
+    "lng": -8.62115,
+    "lines": [
+      "C"
+    ],
+    "municipality": "Maia",
+    "isHub": false
+  },
+  {
+    "id": "mandim",
+    "name": "Mandim",
+    "lat": 41.25128,
+    "lng": -8.62218,
+    "lines": [
+      "C"
+    ],
+    "municipality": "Maia",
+    "isHub": false
+  },
+  {
+    "id": "castelo_maia",
+    "name": "Castêlo da Maia",
+    "lat": 41.26345,
+    "lng": -8.62035,
+    "lines": [
+      "C"
+    ],
+    "municipality": "Maia",
+    "isHub": false
+  },
+  {
+    "id": "ismai",
+    "name": "ISMAI",
+    "lat": 41.26992,
+    "lng": -8.61768,
+    "lines": [
+      "C"
+    ],
+    "municipality": "Maia",
+    "isHub": false
+  },
+  {
+    "id": "hospital_sao_joao",
+    "name": "Hospital São João",
+    "lat": 41.18288,
+    "lng": -8.60198,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Porto",
+    "isHub": false
+  },
+  {
+    "id": "ipo",
+    "name": "IPO",
+    "lat": 41.18185,
+    "lng": -8.60612,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Porto",
+    "isHub": false
+  },
+  {
+    "id": "polo_universitario",
+    "name": "Pólo Universitário",
+    "lat": 41.17438,
+    "lng": -8.60418,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Porto",
+    "isHub": false
+  },
+  {
+    "id": "salgueiros",
+    "name": "Salgueiros",
+    "lat": 41.16952,
+    "lng": -8.60412,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Porto",
+    "isHub": false
+  },
+  {
+    "id": "combatentes",
+    "name": "Combatentes",
+    "lat": 41.16565,
+    "lng": -8.60542,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Porto",
+    "isHub": false
+  },
+  {
+    "id": "marques",
+    "name": "Marquês",
+    "lat": 41.16132,
+    "lng": -8.60428,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Porto",
+    "isHub": false
+  },
+  {
+    "id": "faria_guimaraes",
+    "name": "Faria Guimarães",
+    "lat": 41.15715,
+    "lng": -8.60958,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Porto",
+    "isHub": false
+  },
+  {
+    "id": "aliados",
+    "name": "Aliados",
+    "lat": 41.14862,
+    "lng": -8.61082,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Porto",
+    "isHub": false
+  },
+  {
+    "id": "sao_bento",
+    "name": "São Bento",
+    "lat": 41.14535,
+    "lng": -8.61028,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Porto",
+    "isHub": true
+  },
+  {
+    "id": "jardim_morro",
+    "name": "Jardim do Morro",
+    "lat": 41.13762,
+    "lng": -8.60918,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Vila Nova de Gaia",
+    "isHub": false
+  },
+  {
+    "id": "general_torres",
+    "name": "General Torres",
+    "lat": 41.13325,
+    "lng": -8.60795,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Vila Nova de Gaia",
+    "isHub": false
+  },
+  {
+    "id": "camara_gaia",
+    "name": "Câmara de Gaia",
+    "lat": 41.12938,
+    "lng": -8.60598,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Vila Nova de Gaia",
+    "isHub": false
+  },
+  {
+    "id": "joao_deus",
+    "name": "João de Deus",
+    "lat": 41.12572,
+    "lng": -8.60575,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Vila Nova de Gaia",
+    "isHub": false
+  },
+  {
+    "id": "dom_joao_ii",
+    "name": "D. João II",
+    "lat": 41.12028,
+    "lng": -8.60582,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Vila Nova de Gaia",
+    "isHub": false
+  },
+  {
+    "id": "santo_ovidio",
+    "name": "Santo Ovídio",
+    "lat": 41.11572,
+    "lng": -8.60638,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Vila Nova de Gaia",
+    "isHub": true
+  },
+  {
+    "id": "manuel_leao",
+    "name": "Manuel Leão",
+    "lat": 41.10952,
+    "lng": -8.59985,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Vila Nova de Gaia",
+    "isHub": false
+  },
+  {
+    "id": "hospital_santos_silva",
+    "name": "Hospital Santos Silva",
+    "lat": 41.10868,
+    "lng": -8.59192,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Vila Nova de Gaia",
+    "isHub": false
+  },
+  {
+    "id": "vila_este",
+    "name": "Vila d'Este",
+    "lat": 41.10812,
+    "lng": -8.58355,
+    "lines": [
+      "D"
+    ],
+    "municipality": "Vila Nova de Gaia",
+    "isHub": false
+  },
+  {
+    "id": "contumil",
+    "name": "Contumil",
+    "lat": 41.16618,
+    "lng": -8.57428,
+    "lines": [
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": false
+  },
+  {
+    "id": "nasoni",
+    "name": "Nasoni",
+    "lat": 41.16955,
+    "lng": -8.56782,
+    "lines": [
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": false
+  },
+  {
+    "id": "nau_vitoria",
+    "name": "Nau Vitória",
+    "lat": 41.17292,
+    "lng": -8.56085,
+    "lines": [
+      "F"
+    ],
+    "municipality": "Porto",
+    "isHub": false
+  },
+  {
+    "id": "levada",
+    "name": "Levada",
+    "lat": 41.17635,
+    "lng": -8.55465,
+    "lines": [
+      "F"
+    ],
+    "municipality": "Gondomar",
+    "isHub": false
+  },
+  {
+    "id": "rio_tinto",
+    "name": "Rio Tinto",
+    "lat": 41.17958,
+    "lng": -8.54998,
+    "lines": [
+      "F"
+    ],
+    "municipality": "Gondomar",
+    "isHub": false
+  },
+  {
+    "id": "campainha",
+    "name": "Campainha",
+    "lat": 41.18182,
+    "lng": -8.54185,
+    "lines": [
+      "F"
+    ],
+    "municipality": "Gondomar",
+    "isHub": false
+  },
+  {
+    "id": "baguim",
+    "name": "Baguim",
+    "lat": 41.18192,
+    "lng": -8.53268,
+    "lines": [
+      "F"
+    ],
+    "municipality": "Gondomar",
+    "isHub": false
+  },
+  {
+    "id": "carreira",
+    "name": "Carreira",
+    "lat": 41.17865,
+    "lng": -8.52452,
+    "lines": [
+      "F"
+    ],
+    "municipality": "Gondomar",
+    "isHub": false
+  },
+  {
+    "id": "venda_nova",
+    "name": "Venda Nova",
+    "lat": 41.17538,
+    "lng": -8.51672,
+    "lines": [
+      "F"
+    ],
+    "municipality": "Gondomar",
+    "isHub": false
+  },
+  {
+    "id": "fanzeres",
+    "name": "Fânzeres",
+    "lat": 41.17218,
+    "lng": -8.50828,
+    "lines": [
+      "F"
+    ],
+    "municipality": "Gondomar",
+    "isHub": false
+  }
+]
