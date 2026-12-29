@@ -59,9 +59,9 @@ const LINE_OFFSETS: Record<LineId, number> = {
 };
 
 const METERS_PER_DEG_LAT = 111320;
-const CARRIAGE_HALF_W = 6; // 12m wide
-const CARRIAGE_HALF_L = 8.5; // 17m long
-const CARRIAGE_OFFSETS_M = [-20.5, 0, 20.5]; // 3.5m gap between 3 carriages
+const CARRIAGE_HALF_W = 2.5; // 5m wide
+const CARRIAGE_HALF_L = 9; // 18m long
+const CARRIAGE_OFFSETS_M = [-19.8, 0, 19.8]; // 1.8m gap between 3 carriages
 
 /**
  * Generates high-DPI circular line badges floating above the 3D extruded trains.
@@ -231,8 +231,8 @@ function buildTrains3DGeoJson(
           tripId: tr.tripId,
           lineId: tr.lineId,
           color,
-          height: c === 2 ? 20 : 19,
-          baseHeight: 2,
+          height: c === 2 ? 7.6 : 7.0,
+          baseHeight: 0.2,
         },
         geometry: {
           type: "Polygon",
@@ -732,7 +732,7 @@ export default function MetroMap({
               16,
               0.82,
             ],
-            "icon-offset": [0, -24],
+            "icon-offset": [0, -14],
             "icon-rotation-alignment": "viewport",
             "icon-pitch-alignment": "viewport",
             "icon-allow-overlap": true,
@@ -990,7 +990,7 @@ export default function MetroMap({
           className="pointer-events-none absolute z-20 flex -translate-x-1/2 -translate-y-full items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md"
           style={{
             left: floatingTrainLabel.x,
-            top: floatingTrainLabel.y - 38,
+            top: floatingTrainLabel.y - 26,
           }}
         >
           <span
