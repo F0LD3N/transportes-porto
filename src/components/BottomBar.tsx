@@ -1,36 +1,50 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Box, Loader2, LocateFixed, Navigation } from "lucide-react";
-import { formatClockShort } from "@/lib/metro-engine";
-import type { StcpDataSource, TransitMode } from "@/types/stcp";
+import { Box, Loader2, LocateFixed, Moon, Navigation, Sun } from "lucide-react";
+import { formatClockShort, isMetroServiceOpen } from "@/lib/time";
+import type { BusDataSource, TransitMode } from "@/types/bus";
 
 interface BottomBarProps {
   mode: TransitMode;
-  stcpSource: StcpDataSource;
+  theme: "light" | "dark";
+  stcpSource: BusDataSource;
   stcpLastLiveMs: number;
   stcpApiFailed: boolean;
-  metroLastTickMs: number;
+  stcpHasActiveSelection: boolean;
+  unirLineCount: number;
+  unirSource: BusDataSource;
+  unirLastLiveMs: number;
+  unirApiFailed: boolean;
+  unirHasActiveSelection: boolean;
   simClockSec: number | null;
   is3D: boolean;
   locating: boolean;
   onFindNearest: () => void;
   onToggle3D: () => void;
+  onToggleTheme: () => void;
   onCenterPorto: () => void;
   isSheetOpen: boolean;
 }
 
 export default function BottomBar({
   mode,
+  theme,
   stcpSource,
   stcpLastLiveMs,
   stcpApiFailed,
-  metroLastTickMs,
+  stcpHasActiveSelection,
+  unirLineCount,
+  unirSource,
+  unirLastLiveMs,
+  unirApiFailed,
+  unirHasActiveSelection,
   simClockSec,
   is3D,
   locating,
   onFindNearest,
   onToggle3D,
+  onToggleTheme,
   onCenterPorto,
   isSheetOpen,
 }: BottomBarProps) {
@@ -50,32 +64,76 @@ export default function BottomBar({
       ? Math.max(0, Math.floor((nowMs - stcpLastLiveMs) / 1000))
       : null;
 
-  const metroAgeSec =
-    nowMs !== null && metroLastTickMs > 0
-      ? Math.max(0, Math.floor((nowMs - metroLastTickMs) / 1000))
+  const unirAgeSec =
+    nowMs !== null && unirLastLiveMs > 0
+      ? Math.max(0, Math.floor((nowMs - unirLastLiveMs) / 1000))
       : null;
+
+  const isMetroOpen =
+    simClockSec !== null ? isMetroServiceOpen(simClockSec) : true;
 
   const isStcpStale =
     mode === "stcp" &&
+    stcpHasActiveSelection &&
     stcpLastLiveMs > 0 &&
     ((stcpAgeSec !== null && stcpAgeSec > 45) || stcpApiFailed);
 
   const isStcpLiveFresh =
     mode === "stcp" &&
+    stcpHasActiveSelection &&
     stcpSource === "live_gps" &&
     stcpLastLiveMs > 0 &&
     !isStcpStale;
 
+  const isUnirStale =
+    mode === "unir" &&
+    unirHasActiveSelection &&
+    unirLastLiveMs > 0 &&
+    ((unirAgeSec !== null && unirAgeSec > 45) || unirApiFailed);
+
+  const isUnirLiveFresh =
+    mode === "unir" &&
+    unirHasActiveSelection &&
+    unirSource === "live_gps" &&
+    unirLastLiveMs > 0 &&
+    !isUnirStale;
+
+  const isUnirFeedAvailable =
+    mode === "unir" &&
+    !unirHasActiveSelection &&
+    unirLastLiveMs > 0 &&
+    !unirApiFailed &&
+    (unirAgeSec === null || unirAgeSec <= 60);
+
   const dotClass =
     mode === "metro"
-      ? "animate-pulse bg-emerald-500"
-      : isStcpStale
-        ? "bg-amber-500"
-        : isStcpLiveFresh
-          ? "animate-pulse bg-emerald-500"
-          : "bg-sky-500";
+      ? isMetroOpen
+        ? "bg-sky-500"
+        : "bg-slate-400"
+      : mode === "unir"
+        ? unirLineCount === 0
+          ? "bg-slate-400"
+          : isUnirStale
+            ? "bg-amber-500"
+            : isUnirLiveFresh
+              ? "animate-pulse bg-[#009B77]"
+              : isUnirFeedAvailable
+                ? "bg-[#009B77]"
+                : unirHasActiveSelection
+                  ? "bg-sky-500"
+                  : "bg-slate-400"
+        : !stcpHasActiveSelection
+          ? "bg-slate-400"
+          : isStcpStale
+            ? "bg-amber-500"
+            : isStcpLiveFresh
+              ? "animate-pulse bg-emerald-500"
+              : "bg-sky-500";
 
-  const statusTextClass = isStcpStale ? "text-amber-700" : "text-slate-500";
+  const statusTextClass =
+    isStcpStale || isUnirStale
+      ? "text-amber-700 dark:text-amber-400"
+      : "text-slate-500 dark:text-slate-400";
 
   return (
     <div
@@ -88,7 +146,7 @@ export default function BottomBar({
         bottom: "max(1rem, env(safe-area-inset-bottom))",
       }}
     >
-      <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-black/8 bg-white/92 p-1.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl sm:gap-2.5">
+      <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-black/8 bg-white/92 p-1.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl sm:gap-2 dark:border-white/10 dark:bg-slate-900/90 dark:shadow-black/40">
         <button
           type="button"
           onClick={onFindNearest}
@@ -96,12 +154,12 @@ export default function BottomBar({
           title={
             mode === "metro" ? "Estação mais próxima" : "Paragem mais próxima"
           }
-          className="flex h-9 items-center gap-1.5 rounded-full bg-slate-900 px-3 text-xs font-semibold text-white shadow-sm transition-all hover:bg-slate-800 active:scale-95 disabled:opacity-70"
+          className="flex h-9 items-center gap-1.5 rounded-full bg-slate-900 px-3 text-xs font-semibold text-white shadow-sm transition-all hover:bg-slate-800 active:scale-95 disabled:opacity-70 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
         >
           {locating ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400 dark:text-sky-600" />
           ) : (
-            <Navigation className="h-3.5 w-3.5 text-sky-400" />
+            <Navigation className="h-3.5 w-3.5 text-sky-400 dark:text-sky-600" />
           )}
           <span className="hidden whitespace-nowrap sm:inline">
             {mode === "metro" ? "Estação mais próxima" : "Paragem mais próxima"}
@@ -113,41 +171,76 @@ export default function BottomBar({
           onClick={onCenterPorto}
           title="Centrar no Porto"
           aria-label="Centrar no Porto"
-          className="flex h-9 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-xs font-semibold text-slate-800 ring-1 ring-slate-200 transition-all hover:bg-slate-200 active:scale-95"
+          className="flex h-9 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-xs font-semibold text-slate-800 ring-1 ring-slate-200 transition-all hover:bg-slate-200 active:scale-95 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-700"
         >
-          <LocateFixed className="h-3.5 w-3.5 text-sky-600" />
+          <LocateFixed className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
           <span className="hidden whitespace-nowrap md:inline">
             Centrar no Porto
           </span>
         </button>
 
-        <span className="px-1 font-mono text-sm font-bold tabular-nums text-slate-900">
+        <span className="px-1 font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100">
           {simClockSec !== null ? formatClockShort(simClockSec) : "--:--"}
         </span>
 
-        {/* Data source & freshness status indicator */}
+        {/* Transparent data source & freshness indicator */}
         <div
-          className={`hidden items-center gap-1.5 border-l border-slate-200 pl-2.5 text-[11px] font-medium sm:flex ${statusTextClass}`}
+          className={`hidden items-center gap-1.5 border-l border-slate-200 pl-2.5 text-[11px] font-medium sm:flex dark:border-slate-700 ${statusTextClass}`}
         >
           <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} />
           <span className="whitespace-nowrap tabular-nums">
             {mode === "metro" ? (
-              <>
-                <span className="hidden xl:inline">
-                  {metroAgeSec !== null
-                    ? `Metro · Em tempo real · Atualizado há ${metroAgeSec}s`
-                    : "Metro · Em tempo real"}
-                </span>
-                <span className="xl:hidden">
-                  {metroAgeSec !== null
-                    ? `Atualizado há ${metroAgeSec}s`
-                    : "Tempo real"}
-                </span>
-              </>
+              isMetroOpen ? (
+                <>
+                  <span className="hidden xl:inline">
+                    Por horário · Metro do Porto
+                  </span>
+                  <span className="xl:hidden">Por horário</span>
+                </>
+              ) : (
+                "Serviço encerrado (06:00–01:00)"
+              )
+            ) : mode === "unir" ? (
+              unirLineCount === 0 ? (
+                "UNIR · Aguarda GTFS"
+              ) : !unirHasActiveSelection ? (
+                isUnirFeedAvailable ? (
+                  <>
+                    <span className="hidden lg:inline">
+                      UNIR · GPS ao vivo disponível
+                    </span>
+                    <span className="lg:hidden">UNIR · Mapa limpo</span>
+                  </>
+                ) : (
+                  "UNIR · Mapa limpo"
+                )
+              ) : isUnirStale ? (
+                <>
+                  <span className="hidden lg:inline">
+                    {`Sem sinal há ${unirAgeSec ?? 0}s — a usar horário`}
+                  </span>
+                  <span className="lg:hidden">
+                    {`Sem sinal há ${unirAgeSec ?? 0}s`}
+                  </span>
+                </>
+              ) : isUnirLiveFresh ? (
+                <>
+                  <span className="hidden lg:inline">
+                    {`GPS ao vivo · Atualizado há ${unirAgeSec ?? 0}s`}
+                  </span>
+                  <span className="lg:hidden">
+                    {`GPS · há ${unirAgeSec ?? 0}s`}
+                  </span>
+                </>
+              ) : (
+                "Por horário · UNIR"
+              )
+            ) : !stcpHasActiveSelection ? (
+              "STCP · Mapa limpo"
             ) : isStcpStale ? (
               <>
                 <span className="hidden lg:inline">
-                  {`Sem atualização há ${stcpAgeSec ?? 0}s — a usar estimativa`}
+                  {`Sem sinal há ${stcpAgeSec ?? 0}s — a usar horário`}
                 </span>
                 <span className="lg:hidden">
                   {`Sem sinal há ${stcpAgeSec ?? 0}s`}
@@ -156,17 +249,31 @@ export default function BottomBar({
             ) : isStcpLiveFresh ? (
               <>
                 <span className="hidden lg:inline">
-                  {`Ao vivo (GPS) · Atualizado há ${stcpAgeSec ?? 0}s`}
+                  {`GPS ao vivo · Atualizado há ${stcpAgeSec ?? 0}s`}
                 </span>
                 <span className="lg:hidden">
                   {`GPS · há ${stcpAgeSec ?? 0}s`}
                 </span>
               </>
             ) : (
-              "Simulação por horário · STCP"
+              "Por horário · STCP"
             )}
           </span>
         </div>
+
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          title={theme === "dark" ? "Mudar para modo claro" : "Mudar para modo escuro"}
+          aria-label={theme === "dark" ? "Mudar para modo claro" : "Mudar para modo escuro"}
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-700 ring-1 ring-slate-200 transition-all hover:bg-slate-200 active:scale-95 dark:bg-slate-800 dark:text-amber-300 dark:ring-slate-700 dark:hover:bg-slate-700"
+        >
+          {theme === "dark" ? (
+            <Sun className="h-4 w-4" />
+          ) : (
+            <Moon className="h-4 w-4" />
+          )}
+        </button>
 
         <button
           type="button"
@@ -175,8 +282,8 @@ export default function BottomBar({
           title={is3D ? "Mudar para vista 2D" : "Mudar para vista 3D"}
           className={`flex h-9 items-center gap-1 rounded-full px-3 text-xs font-bold transition-all active:scale-95 ${
             is3D
-              ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200 hover:bg-sky-100"
-              : "bg-slate-100 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-200"
+              ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200 hover:bg-sky-100 dark:bg-sky-950/70 dark:text-sky-300 dark:ring-sky-800 dark:hover:bg-sky-900/70"
+              : "bg-slate-100 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700 dark:hover:bg-slate-700"
           }`}
         >
           <Box className="h-3.5 w-3.5" />

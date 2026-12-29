@@ -12,11 +12,11 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://transportes-porto.vercel.app"),
   title: "Transportes do Porto — Live",
   description:
-    "Metro do Porto & STCP em tempo real — mapa interativo 3D da Área Metropolitana do Porto.",
+    "Metro do Porto, STCP & UNIR em tempo real — mapa interativo 3D da Área Metropolitana do Porto.",
   openGraph: {
     title: "Transportes do Porto — Live",
     description:
-      "Metro do Porto & STCP em tempo real — mapa interativo 3D da Área Metropolitana do Porto.",
+      "Metro do Porto, STCP & UNIR em tempo real — mapa interativo 3D da Área Metropolitana do Porto.",
     url: "https://transportes-porto.vercel.app",
     siteName: "Transportes do Porto",
     locale: "pt_PT",
@@ -36,9 +36,11 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: "cover",
-  themeColor: "#0072CE",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#0072CE" },
+    { media: "(prefers-color-scheme: dark)", color: "#020617" },
+  ],
 };
 
 export default function RootLayout({
@@ -47,8 +49,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt" className={inter.variable}>
-      <body className="bg-[#eef2f6] font-sans text-slate-900 antialiased overflow-hidden">
+    <html lang="pt" className={inter.variable} suppressHydrationWarning>
+      <body className="bg-[#eef2f6] font-sans text-slate-900 antialiased overflow-hidden dark:bg-slate-950 dark:text-slate-100">
         {children}
       </body>
     </html>

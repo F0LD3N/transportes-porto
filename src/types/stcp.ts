@@ -1,6 +1,18 @@
-export type TransitMode = "metro" | "stcp";
+import type {
+  BusDataSource,
+  BusGroupMeta,
+  BusLine,
+  BusStop,
+  BusStopArrival,
+  BusStopWithLines,
+  BusVehicle,
+  BusVehiclesApiResponse,
+  RawLiveBusVehicle,
+  TransitMode,
+} from "@/types/bus";
 
-export type StcpDataSource = "live_gps" | "schedule_sim";
+export type { TransitMode };
+export type StcpDataSource = BusDataSource;
 
 export type StcpGroupId =
   | "porto"
@@ -11,14 +23,7 @@ export type StcpGroupId =
   | "gaia"
   | "madrugada";
 
-export interface StcpGroupMeta {
-  id: StcpGroupId;
-  label: string;
-  shortLabel: string;
-  color: string;
-  textColor: string;
-  lineIds: string[];
-}
+export type StcpGroupMeta = BusGroupMeta<StcpGroupId>;
 
 export const STCP_GROUPS: StcpGroupMeta[] = [
   {
@@ -63,7 +68,7 @@ export const STCP_GROUPS: StcpGroupMeta[] = [
     shortLabel: "Gondomar",
     color: "#9333EA",
     textColor: "#FFFFFF",
-    lineIds: ["800", "801", "802", "803", "804", "805", "806"],
+    lineIds: ["800", "801", "803", "804", "805", "806"],
   },
   {
     id: "gaia",
@@ -90,69 +95,13 @@ export const STCP_GROUP_MAP = new Map<StcpGroupId, StcpGroupMeta>(
   STCP_GROUPS.map((g) => [g.id, g])
 );
 
-export interface StcpStop {
-  id: string;
-  code: string;
-  name: string;
-  lat: number;
-  lng: number;
-}
+export type StcpStop = BusStop;
+export type StcpStopWithLines = BusStopWithLines;
+export type StcpLine = BusLine<StcpGroupId>;
+export type RawLiveStcpVehicle = RawLiveBusVehicle;
+export type StcpVehiclesApiResponse = BusVehiclesApiResponse;
+export type StcpVehicle = BusVehicle;
+export type StcpStopArrival = BusStopArrival;
 
-export interface StcpStopWithLines extends StcpStop {
-  lines: string[];
-}
-
-export interface StcpLine {
-  id: string;
-  groupId: StcpGroupId;
-  name: string;
-  color: string;
-  textColor: string;
-  terminals: [string, string];
-  headwayMin: number;
-  stops: StcpStop[];
-  stopsInbound?: StcpStop[];
-  /** GeoJSON coordinate order: [lng, lat] (direction 0 / outbound) */
-  shape: [number, number][];
-  /** GeoJSON coordinate order: [lng, lat] (direction 1 / inbound) */
-  shapeInbound?: [number, number][];
-}
-
-export interface RawLiveStcpVehicle {
-  id: string;
-  fleetId: string;
-  lineId: string;
-  direction: 0 | 1;
-  lat: number;
-  lng: number;
-  bearing: number;
-  speedMs: number;
-  observedAt?: string;
-}
-
-export interface StcpVehiclesApiResponse {
-  source: StcpDataSource;
-  fetchedAt: string;
-  vehicles: RawLiveStcpVehicle[];
-}
-
-export interface StcpVehicle {
-  id: string;
-  fleetId: string;
-  lineId: string;
-  groupId: StcpGroupId;
-  direction: 0 | 1;
-  headsign: string;
-  lat: number;
-  lng: number;
-  bearing: number;
-  status: "moving" | "stopped";
-  fromStopName: string;
-  toStopName: string;
-  distanceToNextM: number;
-  etaNextSec: number;
-  segmentProgress: number;
-  source: StcpDataSource;
-}
-
-export const DEFAULT_ACTIVE_STCP_LINES = ["200", "205", "500", "900"] as const;
+/** STCP starts completely clean with no lines pre-selected */
+export const DEFAULT_ACTIVE_STCP_LINES: readonly string[] = [];

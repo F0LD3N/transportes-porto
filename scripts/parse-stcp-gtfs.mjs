@@ -22,6 +22,7 @@ const GROUPS = {
     color: "#0072CE",
     textColor: "#FFFFFF",
     headwayMin: 12,
+    serviceWindowSec: [19800, 90000],
     lines: new Set([
       "200", "201", "202", "203", "204", "205", "206", "207", "208", "209",
       "300", "301", "302", "303", "304", "305",
@@ -32,36 +33,42 @@ const GROUPS = {
     color: "#F59E0B",
     textColor: "#18181B",
     headwayMin: 13,
+    serviceWindowSec: [19800, 90000],
     lines: new Set(["500", "501", "502", "503", "504", "505", "506", "507", "508"]),
   },
   maia: {
     color: "#16A34A",
     textColor: "#FFFFFF",
     headwayMin: 14,
+    serviceWindowSec: [19800, 90000],
     lines: new Set(["600", "601", "602", "603", "604", "605"]),
   },
   valongo: {
     color: "#DC2626",
     textColor: "#FFFFFF",
     headwayMin: 14,
+    serviceWindowSec: [19800, 90000],
     lines: new Set(["700", "701", "702", "703", "704", "705", "706", "707"]),
   },
   gondomar: {
     color: "#9333EA",
     textColor: "#FFFFFF",
     headwayMin: 14,
-    lines: new Set(["800", "801", "802", "803", "804", "805", "806"]),
+    serviceWindowSec: [19800, 90000],
+    lines: new Set(["800", "801", "803", "804", "805", "806"]),
   },
   gaia: {
     color: "#F97316",
     textColor: "#FFFFFF",
     headwayMin: 13,
+    serviceWindowSec: [19800, 90000],
     lines: new Set(["900", "901", "902", "903", "904", "905", "906", "907"]),
   },
   madrugada: {
     color: "#1E293B",
     textColor: "#FFFFFF",
     headwayMin: 18,
+    serviceWindowSec: [1800, 20700],
     lines: new Set([
       "1M", "2M", "3M", "4M", "5M", "7M",
       "8M", "9M", "10M", "11M", "12M", "13M",
@@ -150,6 +157,60 @@ async function streamCsv(filename, onRow) {
 
 function roundCoord(n) {
   return Math.round(n * 1e6) / 1e6;
+}
+
+function roundCoord5(n) {
+  return Math.round(n * 1e5) / 1e5;
+}
+
+function simplifyPolylineDP(coords, toleranceM) {
+  if (coords.length <= 2 || toleranceM <= 0) return coords;
+  const midLat = coords[Math.floor(coords.length / 2)][1];
+  const cosLat = Math.cos((midLat * Math.PI) / 180);
+  const mx = 111_320 * cosLat;
+  const my = 111_320;
+
+  const perpDist = (p, a, b) => {
+    const px = (p[0] - a[0]) * mx;
+    const py = (p[1] - a[1]) * my;
+    const bx = (b[0] - a[0]) * mx;
+    const by = (b[1] - a[1]) * my;
+    const lenSq = bx * bx + by * by;
+    if (lenSq <= 1e-6) return Math.hypot(px, py);
+    const t = Math.max(0, Math.min(1, (px * bx + py * by) / lenSq));
+    return Math.hypot(px - bx * t, py - by * t);
+  };
+
+  const keep = new Uint8Array(coords.length);
+  keep[0] = 1;
+  keep[coords.length - 1] = 1;
+  const stack = [[0, coords.length - 1]];
+
+  while (stack.length > 0) {
+    const [start, end] = stack.pop();
+    if (end - start <= 1) continue;
+    let maxDist = -1;
+    let maxIdx = -1;
+    const a = coords[start];
+    const b = coords[end];
+    for (let i = start + 1; i < end; i++) {
+      const d = perpDist(coords[i], a, b);
+      if (d > maxDist) {
+        maxDist = d;
+        maxIdx = i;
+      }
+    }
+    if (maxDist > toleranceM && maxIdx > start) {
+      keep[maxIdx] = 1;
+      stack.push([start, maxIdx], [maxIdx, end]);
+    }
+  }
+
+  const out = [];
+  for (let i = 0; i < coords.length; i++) {
+    if (keep[i]) out.push(coords[i]);
+  }
+  return out;
 }
 
 function dedupeConsecutiveCoords(coords) {
@@ -326,10 +387,10 @@ async function main() {
   const shapeMap = new Map();
   for (const [shapeId, pts] of shapePts.entries()) {
     pts.sort((a, b) => a.seq - b.seq);
-    shapeMap.set(
-      shapeId,
-      dedupeConsecutiveCoords(pts.map((p) => [p.lng, p.lat]))
+    const rounded = dedupeConsecutiveCoords(
+      pts.map((p) => [roundCoord5(p.lng), roundCoord5(p.lat)])
     );
+    shapeMap.set(shapeId, simplifyPolylineDP(rounded, 3.5));
   }
 
   const buildOrderedStops = (trip) => {
@@ -337,6 +398,7 @@ async function main() {
     return trip.entries.map((e) => stopMap.get(e.stopId)).filter(Boolean);
   };
 
+  const usedStops = new Map();
   const outputLines = [];
   for (const [groupId, meta] of Object.entries(GROUPS)) {
     for (const lineId of meta.lines) {
@@ -352,14 +414,19 @@ async function main() {
         outTrip.direction === 0 ? bestTripByLineDir.get(`${lineId}|1`) : undefined;
       const stopsInbound = inTrip ? buildOrderedStops(inTrip) : undefined;
 
+      for (const s of stops) usedStops.set(s.id, s);
+      if (stopsInbound) {
+        for (const s of stopsInbound) usedStops.set(s.id, s);
+      }
+
       const shape =
         (outTrip.shapeId && shapeMap.get(outTrip.shapeId)) ||
-        stops.map((s) => [s.lng, s.lat]);
+        stops.map((s) => [roundCoord5(s.lng), roundCoord5(s.lat)]);
 
       const shapeInbound =
         stopsInbound && stopsInbound.length >= 2
           ? (inTrip.shapeId && shapeMap.get(inTrip.shapeId)) ||
-            stopsInbound.map((s) => [s.lng, s.lat])
+            stopsInbound.map((s) => [roundCoord5(s.lng), roundCoord5(s.lat)])
           : undefined;
 
       const longName =
@@ -374,11 +441,12 @@ async function main() {
         textColor: meta.textColor,
         terminals: [stops[0].name, stops[stops.length - 1].name],
         headwayMin: meta.headwayMin,
-        stops,
+        serviceWindowSec: meta.serviceWindowSec,
+        stopIds: stops.map((s) => s.id),
         shape,
       };
       if (stopsInbound && stopsInbound.length >= 2) {
-        entry.stopsInbound = stopsInbound;
+        entry.stopIdsInbound = stopsInbound.map((s) => s.id);
       }
       if (shapeInbound && shapeInbound.length >= 2) {
         entry.shapeInbound = shapeInbound;
@@ -388,11 +456,17 @@ async function main() {
     }
   }
 
+  const dataset = {
+    version: 2,
+    stops: [...usedStops.values()],
+    lines: outputLines,
+  };
+
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
-  fs.writeFileSync(OUT_FILE, JSON.stringify(outputLines) + "\n", "utf8");
+  fs.writeFileSync(OUT_FILE, JSON.stringify(dataset) + "\n", "utf8");
   const sizeKb = Math.round(fs.statSync(OUT_FILE).size / 1024);
   console.log(
-    `✅ STCP GTFS oficial convertido! ${outputLines.length} linhas gravadas em ${OUT_FILE} (${sizeKb} KB)`
+    `✅ STCP GTFS oficial convertido! ${outputLines.length} linhas e ${dataset.stops.length} paragens gravadas em ${OUT_FILE} (${sizeKb} KB)`
   );
 }
 

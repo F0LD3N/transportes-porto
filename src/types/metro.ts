@@ -33,6 +33,7 @@ export interface RoutePattern {
   arrivalOffsetsSec: number[];
   dwellSec: number[];
   departuresSec: number[];
+  serviceType?: "all" | "weekday" | "saturday" | "sunday";
 }
 
 export interface ActiveTrain {
@@ -60,6 +61,12 @@ export interface UpcomingDeparture {
   headsign: string;
   etaSec: number;
   status: "at_station" | "arriving" | "scheduled";
+}
+
+export interface UserLocation {
+  lat: number;
+  lng: number;
+  accuracyM: number;
 }
 
 export interface FlyToRequest {

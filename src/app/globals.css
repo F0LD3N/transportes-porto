@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -16,6 +18,12 @@ body {
   overscroll-behavior: none;
 }
 
+html.dark,
+html.dark body {
+  background-color: #020617;
+  color: #f1f5f9;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -24,7 +32,7 @@ body {
   scrollbar-width: none;
 }
 
-/* Subtle light glassmorphic styling for MapLibre attribution */
+/* Subtle light/dark glassmorphic styling for MapLibre attribution */
 .maplibregl-ctrl-attrib {
   background: rgba(255, 255, 255, 0.82) !important;
   color: #64748b !important;
@@ -40,6 +48,21 @@ body {
 
 .maplibregl-ctrl-attrib-button {
   background-color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.dark .maplibregl-ctrl-attrib {
+  background: rgba(15, 23, 42, 0.82) !important;
+  color: #94a3b8 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+.dark .maplibregl-ctrl-attrib a {
+  color: #cbd5e1 !important;
+}
+
+.dark .maplibregl-ctrl-attrib-button {
+  background-color: rgba(30, 41, 59, 0.85) !important;
+  filter: invert(0.85);
 }
 
 .maplibregl-ctrl-bottom-right {

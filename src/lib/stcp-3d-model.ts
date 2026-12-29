@@ -1,8 +1,7 @@
 import * as THREE from "three";
-import type { StcpGroupId } from "@/types/stcp";
 
 /**
- * Reusable pooled THREE.Group factory for STCP 3D urban buses.
+ * Reusable pooled THREE.Group factory for STCP & UNIR 3D urban buses.
  * Uses the exact same proven WebGL pattern as Metro 3D trains (zero InstancedMesh VAO conflicts
  * inside MapLibre CustomLayerInterface), sharing all geometries and materials across every bus.
  *
@@ -10,7 +9,7 @@ import type { StcpGroupId } from "@/types/stcp";
  *   +Y = Up (seated at y = 0), -Z = Forward (bearing 0° / North), +Z = Rear.
  */
 export interface StcpBusFactory {
-  createBusMesh: (groupId: StcpGroupId, colorHex: string) => THREE.Group;
+  createBusMesh: (groupId: string, colorHex: string) => THREE.Group;
   dispose: () => void;
 }
 
@@ -21,7 +20,7 @@ const BUS_L = 12.6;
 export function createStcpBusFactory(): StcpBusFactory {
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
-  const groupColorMatCache = new Map<StcpGroupId, THREE.MeshStandardMaterial>();
+  const groupColorMatCache = new Map<string, THREE.MeshStandardMaterial>();
 
   const trackGeom = <T extends THREE.BufferGeometry>(g: T): T => {
     geometries.push(g);
@@ -115,7 +114,7 @@ export function createStcpBusFactory(): StcpBusFactory {
   const geomHvac = trackGeom(new THREE.BoxGeometry(1.6, 0.34, 4.4));
 
   function getGroupColorMaterial(
-    groupId: StcpGroupId,
+    groupId: string,
     colorHex: string
   ): THREE.MeshStandardMaterial {
     let mat = groupColorMatCache.get(groupId);
@@ -132,7 +131,7 @@ export function createStcpBusFactory(): StcpBusFactory {
     return mat;
   }
 
-  function createBusMesh(groupId: StcpGroupId, colorHex: string): THREE.Group {
+  function createBusMesh(groupId: string, colorHex: string): THREE.Group {
     const g = new THREE.Group();
     const colorMat = getGroupColorMaterial(groupId, colorHex);
 
