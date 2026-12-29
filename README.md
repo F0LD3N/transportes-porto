@@ -2,6 +2,9 @@
 
 Aplicação web interativa 3D e mobile-first inspirada no `metropolitano.pt`, dedicada ao **Metro do Porto** (Linhas A–F) e à **STCP** (72 linhas agrupadas por zona, com GPS ao vivo via Porto Digital FIWARE e *fallback* automático por horário).
 
+- **Produção:** [https://transportes-porto.vercel.app](https://transportes-porto.vercel.app)
+- **Repositório:** [https://github.com/F0LD3N/transportes-porto](https://github.com/F0LD3N/transportes-porto)
+
 ## Funcionalidades
 
 - **Mapa claro 3D** com MapLibre GL JS, OpenFreeMap Positron, edifícios 3D subtis e alternância **2D / 3D**.

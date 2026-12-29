@@ -9,9 +9,19 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://transportes-porto.vercel.app"),
   title: "Transportes do Porto — Live",
   description:
     "Metro do Porto & STCP em tempo real — mapa interativo 3D da Área Metropolitana do Porto.",
+  openGraph: {
+    title: "Transportes do Porto — Live",
+    description:
+      "Metro do Porto & STCP em tempo real — mapa interativo 3D da Área Metropolitana do Porto.",
+    url: "https://transportes-porto.vercel.app",
+    siteName: "Transportes do Porto",
+    locale: "pt_PT",
+    type: "website",
+  },
 };
 
 export const viewport: Viewport = {
