@@ -92,6 +92,7 @@ export const STCP_GROUP_MAP = new Map<StcpGroupId, StcpGroupMeta>(
 
 export interface StcpStop {
   id: string;
+  code: string;
   name: string;
   lat: number;
   lng: number;
@@ -110,6 +111,7 @@ export interface StcpLine {
   terminals: [string, string];
   headwayMin: number;
   stops: StcpStop[];
+  stopsInbound?: StcpStop[];
   /** GeoJSON coordinate order: [lng, lat] */
   shape: [number, number][];
 }

@@ -15,49 +15,57 @@
         "id": "stcp_bolhao",
         "name": "Bolhão",
         "lat": 41.14998,
-        "lng": -8.60618
+        "lng": -8.60618,
+        "code": "BLH1"
       },
       {
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_palacio",
         "name": "Palácio de Cristal",
         "lat": 41.14875,
-        "lng": -8.62515
+        "lng": -8.62515,
+        "code": "PLC1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_pinheiro_manso",
         "name": "Pinheiro Manso",
         "lat": 41.16125,
-        "lng": -8.64585
+        "lng": -8.64585,
+        "code": "PMN1"
       },
       {
         "id": "stcp_parque_cidade",
         "name": "Parque da Cidade",
         "lat": 41.16665,
-        "lng": -8.67085
+        "lng": -8.67085,
+        "code": "PCD1"
       },
       {
         "id": "stcp_castelo_queijo",
         "name": "Castelo do Queijo",
         "lat": 41.16845,
-        "lng": -8.68945
+        "lng": -8.68945,
+        "code": "CQ1"
       }
     ],
     "shape": [
@@ -139,37 +147,43 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_bessa",
         "name": "Bessa",
         "lat": 41.16155,
-        "lng": -8.64165
+        "lng": -8.64165,
+        "code": "BS2"
       },
       {
         "id": "stcp_viso",
         "name": "Viso",
         "lat": 41.17812,
-        "lng": -8.64762
+        "lng": -8.64762,
+        "code": "VSO1"
       },
       {
         "id": "stcp_ramalde",
         "name": "Ramalde",
         "lat": 41.17268,
-        "lng": -8.64272
+        "lng": -8.64272,
+        "code": "RML1"
       }
     ],
     "shape": [
@@ -235,37 +249,43 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_palacio",
         "name": "Palácio de Cristal",
         "lat": 41.14875,
-        "lng": -8.62515
+        "lng": -8.62515,
+        "code": "PLC1"
       },
       {
         "id": "stcp_massarelos",
         "name": "Massarelos",
         "lat": 41.14765,
-        "lng": -8.63265
+        "lng": -8.63265,
+        "code": "MSR1"
       },
       {
         "id": "stcp_pasteleira",
         "name": "Pasteleira",
         "lat": 41.15585,
-        "lng": -8.66045
+        "lng": -8.66045,
+        "code": "PST1"
       },
       {
         "id": "stcp_castelo_queijo",
         "name": "Castelo do Queijo",
         "lat": 41.16845,
-        "lng": -8.68945
+        "lng": -8.68945,
+        "code": "CQ1"
       }
     ],
     "shape": [
@@ -331,37 +351,43 @@
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_constituicao",
         "name": "Constituição",
         "lat": 41.16565,
-        "lng": -8.61325
+        "lng": -8.61325,
+        "code": "CST1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_bessa",
         "name": "Bessa",
         "lat": 41.16155,
-        "lng": -8.64165
+        "lng": -8.64165,
+        "code": "BS2"
       },
       {
         "id": "stcp_serralves",
         "name": "Serralves",
         "lat": 41.15925,
-        "lng": -8.65945
+        "lng": -8.65945,
+        "code": "SRV1"
       },
       {
         "id": "stcp_castelo_queijo",
         "name": "Castelo do Queijo",
         "lat": 41.16845,
-        "lng": -8.68945
+        "lng": -8.68945,
+        "code": "CQ1"
       }
     ],
     "shape": [
@@ -427,43 +453,50 @@
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_combatentes",
         "name": "Combatentes",
         "lat": 41.16565,
-        "lng": -8.60542
+        "lng": -8.60542,
+        "code": "CMB1"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_serralves",
         "name": "Serralves",
         "lat": 41.15925,
-        "lng": -8.65945
+        "lng": -8.65945,
+        "code": "SRV1"
       },
       {
         "id": "stcp_foz",
         "name": "Foz do Douro",
         "lat": 41.15365,
-        "lng": -8.67525
+        "lng": -8.67525,
+        "code": "FOZ1"
       }
     ],
     "shape": [
@@ -537,49 +570,57 @@
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_dragao",
         "name": "Estádio do Dragão",
         "lat": 41.16048,
-        "lng": -8.58195
+        "lng": -8.58195,
+        "code": "DRG1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_monte_burgos",
         "name": "Monte dos Burgos",
         "lat": 41.18265,
-        "lng": -8.63185
+        "lng": -8.63185,
+        "code": "MBG1"
       },
       {
         "id": "stcp_viso",
         "name": "Viso",
         "lat": 41.17812,
-        "lng": -8.64762
+        "lng": -8.64762,
+        "code": "VSO1"
       },
       {
         "id": "stcp_fonte_moura",
         "name": "Fonte da Moura",
         "lat": 41.17315,
-        "lng": -8.66845
+        "lng": -8.66845,
+        "code": "FMR1"
       },
       {
         "id": "stcp_castelo_queijo",
         "name": "Castelo do Queijo",
         "lat": 41.16845,
-        "lng": -8.68945
+        "lng": -8.68945,
+        "code": "CQ1"
       }
     ],
     "shape": [
@@ -661,37 +702,43 @@
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_bonfim",
         "name": "Bonfim",
         "lat": 41.14825,
-        "lng": -8.59485
+        "lng": -8.59485,
+        "code": "BNF1"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_constituicao",
         "name": "Constituição",
         "lat": 41.16565,
-        "lng": -8.61325
+        "lng": -8.61325,
+        "code": "CST1"
       },
       {
         "id": "stcp_carvalhido",
         "name": "Carvalhido",
         "lat": 41.16845,
-        "lng": -8.62885
+        "lng": -8.62885,
+        "code": "CRV1"
       },
       {
         "id": "stcp_viso",
         "name": "Viso",
         "lat": 41.17812,
-        "lng": -8.64762
+        "lng": -8.64762,
+        "code": "VSO1"
       }
     ],
     "shape": [
@@ -757,49 +804,57 @@
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_campo24",
         "name": "Campo 24 de Agosto",
         "lat": 41.14893,
-        "lng": -8.59881
+        "lng": -8.59881,
+        "code": "C24A1"
       },
       {
         "id": "stcp_bolhao",
         "name": "Bolhão",
         "lat": 41.14998,
-        "lng": -8.60618
+        "lng": -8.60618,
+        "code": "BLH1"
       },
       {
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_massarelos",
         "name": "Massarelos",
         "lat": 41.14765,
-        "lng": -8.63265
+        "lng": -8.63265,
+        "code": "MSR1"
       },
       {
         "id": "stcp_fluvial",
         "name": "Fluvial",
         "lat": 41.14895,
-        "lng": -8.65625
+        "lng": -8.65625,
+        "code": "FLV1"
       },
       {
         "id": "stcp_foz",
         "name": "Foz do Douro",
         "lat": 41.15365,
-        "lng": -8.67525
+        "lng": -8.67525,
+        "code": "FOZ1"
       }
     ],
     "shape": [
@@ -881,37 +936,43 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_trindade",
         "name": "Trindade",
         "lat": 41.15188,
-        "lng": -8.60986
+        "lng": -8.60986,
+        "code": "TRD1"
       },
       {
         "id": "stcp_constituicao",
         "name": "Constituição",
         "lat": 41.16565,
-        "lng": -8.61325
+        "lng": -8.61325,
+        "code": "CST1"
       },
       {
         "id": "stcp_carvalhido",
         "name": "Carvalhido",
         "lat": 41.16845,
-        "lng": -8.62885
+        "lng": -8.62885,
+        "code": "CRV1"
       },
       {
         "id": "stcp_monte_burgos",
         "name": "Monte dos Burgos",
         "lat": 41.18265,
-        "lng": -8.63185
+        "lng": -8.63185,
+        "code": "MBG1"
       },
       {
         "id": "stcp_senhora_hora",
         "name": "Senhora da Hora",
         "lat": 41.18792,
-        "lng": -8.65432
+        "lng": -8.65432,
+        "code": "SH1"
       }
     ],
     "shape": [
@@ -977,37 +1038,43 @@
         "id": "stcp_palacio",
         "name": "Palácio de Cristal",
         "lat": 41.14875,
-        "lng": -8.62515
+        "lng": -8.62515,
+        "code": "PLC1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_antas",
         "name": "Antas",
         "lat": 41.16425,
-        "lng": -8.58925
+        "lng": -8.58925,
+        "code": "ANT1"
       },
       {
         "id": "stcp_contumil",
         "name": "Contumil",
         "lat": 41.16618,
-        "lng": -8.57428
+        "lng": -8.57428,
+        "code": "CTM1"
       },
       {
         "id": "stcp_roque_lameira",
         "name": "S. Roque da Lameira",
         "lat": 41.16185,
-        "lng": -8.56785
+        "lng": -8.56785,
+        "code": "SRL1"
       }
     ],
     "shape": [
@@ -1073,49 +1140,57 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_trindade",
         "name": "Trindade",
         "lat": 41.15188,
-        "lng": -8.60986
+        "lng": -8.60986,
+        "code": "TRD1"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_combatentes",
         "name": "Combatentes",
         "lat": 41.16565,
-        "lng": -8.60542
+        "lng": -8.60542,
+        "code": "CMB1"
       },
       {
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_dragao",
         "name": "Estádio do Dragão",
         "lat": 41.16048,
-        "lng": -8.58195
+        "lng": -8.58195,
+        "code": "DRG1"
       },
       {
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       }
     ],
     "shape": [
@@ -1197,49 +1272,57 @@
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_dragao",
         "name": "Estádio do Dragão",
         "lat": 41.16048,
-        "lng": -8.58195
+        "lng": -8.58195,
+        "code": "DRG1"
       },
       {
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_campo24",
         "name": "Campo 24 de Agosto",
         "lat": 41.14893,
-        "lng": -8.59881
+        "lng": -8.59881,
+        "code": "C24A1"
       },
       {
         "id": "stcp_batalha",
         "name": "Batalha",
         "lat": 41.14545,
-        "lng": -8.60645
+        "lng": -8.60645,
+        "code": "BTL1"
       },
       {
         "id": "stcp_sao_bento",
         "name": "São Bento",
         "lat": 41.14535,
-        "lng": -8.61028
+        "lng": -8.61028,
+        "code": "SB1"
       },
       {
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       }
     ],
     "shape": [
@@ -1321,43 +1404,50 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_palacio",
         "name": "Palácio de Cristal",
         "lat": 41.14875,
-        "lng": -8.62515
+        "lng": -8.62515,
+        "code": "PLC1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_carvalhido",
         "name": "Carvalhido",
         "lat": 41.16845,
-        "lng": -8.62885
+        "lng": -8.62885,
+        "code": "CRV1"
       },
       {
         "id": "stcp_amial",
         "name": "Amial",
         "lat": 41.18225,
-        "lng": -8.61485
+        "lng": -8.61485,
+        "code": "AML1"
       },
       {
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       }
     ],
     "shape": [
@@ -1431,43 +1521,50 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_trindade",
         "name": "Trindade",
         "lat": 41.15188,
-        "lng": -8.60986
+        "lng": -8.60986,
+        "code": "TRD1"
       },
       {
         "id": "stcp_constituicao",
         "name": "Constituição",
         "lat": 41.16565,
-        "lng": -8.61325
+        "lng": -8.61325,
+        "code": "CST1"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_antas",
         "name": "Antas",
         "lat": 41.16425,
-        "lng": -8.58925
+        "lng": -8.58925,
+        "code": "ANT1"
       },
       {
         "id": "stcp_campo24",
         "name": "Campo 24 de Agosto",
         "lat": 41.14893,
-        "lng": -8.59881
+        "lng": -8.59881,
+        "code": "C24A1"
       },
       {
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       }
     ],
     "shape": [
@@ -1541,31 +1638,36 @@
         "id": "stcp_trindade",
         "name": "Trindade",
         "lat": 41.15188,
-        "lng": -8.60986
+        "lng": -8.60986,
+        "code": "TRD1"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_amial",
         "name": "Amial",
         "lat": 41.18225,
-        "lng": -8.61485
+        "lng": -8.61485,
+        "code": "AML1"
       },
       {
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_sao_mamede",
         "name": "S. Mamede Infesta",
         "lat": 41.19045,
-        "lng": -8.61345
+        "lng": -8.61345,
+        "code": "SMI1"
       }
     ],
     "shape": [
@@ -1623,37 +1725,43 @@
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_trindade",
         "name": "Trindade",
         "lat": 41.15188,
-        "lng": -8.60986
+        "lng": -8.60986,
+        "code": "TRD1"
       },
       {
         "id": "stcp_combatentes",
         "name": "Combatentes",
         "lat": 41.16565,
-        "lng": -8.60542
+        "lng": -8.60542,
+        "code": "CMB1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       }
     ],
     "shape": [
@@ -1719,31 +1827,36 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_batalha",
         "name": "Batalha",
         "lat": 41.14545,
-        "lng": -8.60645
+        "lng": -8.60645,
+        "code": "BTL1"
       },
       {
         "id": "stcp_campo24",
         "name": "Campo 24 de Agosto",
         "lat": 41.14893,
-        "lng": -8.59881
+        "lng": -8.59881,
+        "code": "C24A1"
       },
       {
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_freixo",
         "name": "Freixo",
         "lat": 41.14225,
-        "lng": -8.57645
+        "lng": -8.57645,
+        "code": "FRX1"
       }
     ],
     "shape": [
@@ -1801,37 +1914,43 @@
         "id": "stcp_bolhao",
         "name": "Bolhão",
         "lat": 41.14998,
-        "lng": -8.60618
+        "lng": -8.60618,
+        "code": "BLH1"
       },
       {
         "id": "stcp_campo24",
         "name": "Campo 24 de Agosto",
         "lat": 41.14893,
-        "lng": -8.59881
+        "lng": -8.59881,
+        "code": "C24A1"
       },
       {
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_dragao",
         "name": "Estádio do Dragão",
         "lat": 41.16048,
-        "lng": -8.58195
+        "lng": -8.58195,
+        "code": "DRG1"
       },
       {
         "id": "stcp_contumil",
         "name": "Contumil",
         "lat": 41.16618,
-        "lng": -8.57428
+        "lng": -8.57428,
+        "code": "CTM1"
       },
       {
         "id": "stcp_roque_lameira",
         "name": "S. Roque da Lameira",
         "lat": 41.16185,
-        "lng": -8.56785
+        "lng": -8.56785,
+        "code": "SRL1"
       }
     ],
     "shape": [
@@ -1897,31 +2016,36 @@
         "id": "stcp_batalha",
         "name": "Batalha",
         "lat": 41.14545,
-        "lng": -8.60645
+        "lng": -8.60645,
+        "code": "BTL1"
       },
       {
         "id": "stcp_bonfim",
         "name": "Bonfim",
         "lat": 41.14825,
-        "lng": -8.59485
+        "lng": -8.59485,
+        "code": "BNF1"
       },
       {
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_azenha",
         "name": "Azenha",
         "lat": 41.15385,
-        "lng": -8.57245
+        "lng": -8.57245,
+        "code": "AZN1"
       },
       {
         "id": "stcp_dragao",
         "name": "Estádio do Dragão",
         "lat": 41.16048,
-        "lng": -8.58195
+        "lng": -8.58195,
+        "code": "DRG1"
       }
     ],
     "shape": [
@@ -1979,25 +2103,29 @@
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_dragao",
         "name": "Estádio do Dragão",
         "lat": 41.16048,
-        "lng": -8.58195
+        "lng": -8.58195,
+        "code": "DRG1"
       },
       {
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       }
     ],
     "shape": [
@@ -2047,31 +2175,36 @@
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_contumil",
         "name": "Contumil",
         "lat": 41.16618,
-        "lng": -8.57428
+        "lng": -8.57428,
+        "code": "CTM1"
       },
       {
         "id": "stcp_dragao",
         "name": "Estádio do Dragão",
         "lat": 41.16048,
-        "lng": -8.58195
+        "lng": -8.58195,
+        "code": "DRG1"
       },
       {
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       }
     ],
     "shape": [
@@ -2129,43 +2262,50 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_palacio",
         "name": "Palácio de Cristal",
         "lat": 41.14875,
-        "lng": -8.62515
+        "lng": -8.62515,
+        "code": "PLC1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_trindade",
         "name": "Trindade",
         "lat": 41.15188,
-        "lng": -8.60986
+        "lng": -8.60986,
+        "code": "TRD1"
       },
       {
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       }
     ],
     "shape": [
@@ -2239,61 +2379,71 @@
         "id": "stcp_liberdade",
         "name": "Pr. da Liberdade",
         "lat": 41.14645,
-        "lng": -8.61135
+        "lng": -8.61135,
+        "code": "PLB1"
       },
       {
         "id": "stcp_ribeira",
         "name": "Ribeira",
         "lat": 41.14085,
-        "lng": -8.61345
+        "lng": -8.61345,
+        "code": "RBR1"
       },
       {
         "id": "stcp_alfandega",
         "name": "Alfândega",
         "lat": 41.14265,
-        "lng": -8.62245
+        "lng": -8.62245,
+        "code": "ALF1"
       },
       {
         "id": "stcp_massarelos",
         "name": "Massarelos",
         "lat": 41.14765,
-        "lng": -8.63265
+        "lng": -8.63265,
+        "code": "MSR1"
       },
       {
         "id": "stcp_fluvial",
         "name": "Fluvial",
         "lat": 41.14895,
-        "lng": -8.65625
+        "lng": -8.65625,
+        "code": "FLV1"
       },
       {
         "id": "stcp_foz",
         "name": "Foz do Douro",
         "lat": 41.15365,
-        "lng": -8.67525
+        "lng": -8.67525,
+        "code": "FOZ1"
       },
       {
         "id": "stcp_homem_leme",
         "name": "Homem do Leme",
         "lat": 41.16125,
-        "lng": -8.68445
+        "lng": -8.68445,
+        "code": "HDL1"
       },
       {
         "id": "stcp_castelo_queijo",
         "name": "Castelo do Queijo",
         "lat": 41.16845,
-        "lng": -8.68945
+        "lng": -8.68945,
+        "code": "CQ1"
       },
       {
         "id": "stcp_mat_praia",
         "name": "Matosinhos Praia",
         "lat": 41.17635,
-        "lng": -8.69085
+        "lng": -8.69085,
+        "code": "MTP1"
       },
       {
         "id": "stcp_mat_mercado",
         "name": "Matosinhos Mercado",
         "lat": 41.18562,
-        "lng": -8.69298
+        "lng": -8.69298,
+        "code": "MM1"
       }
     ],
     "shape": [
@@ -2391,43 +2541,50 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_ramalde",
         "name": "Ramalde",
         "lat": 41.17268,
-        "lng": -8.64272
+        "lng": -8.64272,
+        "code": "RML1"
       },
       {
         "id": "stcp_senhora_hora",
         "name": "Senhora da Hora",
         "lat": 41.18792,
-        "lng": -8.65432
+        "lng": -8.65432,
+        "code": "SH1"
       },
       {
         "id": "stcp_mat_camara",
         "name": "Câmara de Matosinhos",
         "lat": 41.18218,
-        "lng": -8.68818
+        "lng": -8.68818,
+        "code": "CMT1"
       },
       {
         "id": "stcp_mat_mercado",
         "name": "Matosinhos Mercado",
         "lat": 41.18562,
-        "lng": -8.69298
+        "lng": -8.69298,
+        "code": "MM1"
       }
     ],
     "shape": [
@@ -2501,43 +2658,50 @@
         "id": "stcp_bolhao",
         "name": "Bolhão",
         "lat": 41.14998,
-        "lng": -8.60618
+        "lng": -8.60618,
+        "code": "BLH1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_pinheiro_manso",
         "name": "Pinheiro Manso",
         "lat": 41.16125,
-        "lng": -8.64585
+        "lng": -8.64585,
+        "code": "PMN1"
       },
       {
         "id": "stcp_parque_cidade",
         "name": "Parque da Cidade",
         "lat": 41.16665,
-        "lng": -8.67085
+        "lng": -8.67085,
+        "code": "PCD1"
       },
       {
         "id": "stcp_castelo_queijo",
         "name": "Castelo do Queijo",
         "lat": 41.16845,
-        "lng": -8.68945
+        "lng": -8.68945,
+        "code": "CQ1"
       },
       {
         "id": "stcp_mat_praia",
         "name": "Matosinhos Praia",
         "lat": 41.17635,
-        "lng": -8.69085
+        "lng": -8.69085,
+        "code": "MTP1"
       },
       {
         "id": "stcp_mat_mercado",
         "name": "Matosinhos Mercado",
         "lat": 41.18562,
-        "lng": -8.69298
+        "lng": -8.69298,
+        "code": "MM1"
       }
     ],
     "shape": [
@@ -2611,37 +2775,43 @@
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_ramalde",
         "name": "Ramalde",
         "lat": 41.17268,
-        "lng": -8.64272
+        "lng": -8.64272,
+        "code": "RML1"
       },
       {
         "id": "stcp_viso",
         "name": "Viso",
         "lat": 41.17812,
-        "lng": -8.64762
+        "lng": -8.64762,
+        "code": "VSO1"
       },
       {
         "id": "stcp_padrao_legua",
         "name": "Padrão da Légua",
         "lat": 41.19245,
-        "lng": -8.64325
+        "lng": -8.64325,
+        "code": "PDL1"
       },
       {
         "id": "stcp_senhora_hora",
         "name": "Senhora da Hora",
         "lat": 41.18792,
-        "lng": -8.65432
+        "lng": -8.65432,
+        "code": "SH1"
       },
       {
         "id": "stcp_mat_camara",
         "name": "Câmara de Matosinhos",
         "lat": 41.18218,
-        "lng": -8.68818
+        "lng": -8.68818,
+        "code": "CMT1"
       }
     ],
     "shape": [
@@ -2707,37 +2877,43 @@
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_bessa",
         "name": "Bessa",
         "lat": 41.16155,
-        "lng": -8.64165
+        "lng": -8.64165,
+        "code": "BS2"
       },
       {
         "id": "stcp_serralves",
         "name": "Serralves",
         "lat": 41.15925,
-        "lng": -8.65945
+        "lng": -8.65945,
+        "code": "SRV1"
       },
       {
         "id": "stcp_fonte_moura",
         "name": "Fonte da Moura",
         "lat": 41.17315,
-        "lng": -8.66845
+        "lng": -8.66845,
+        "code": "FMR1"
       },
       {
         "id": "stcp_mat_praia",
         "name": "Matosinhos Praia",
         "lat": 41.17635,
-        "lng": -8.69085
+        "lng": -8.69085,
+        "code": "MTP1"
       },
       {
         "id": "stcp_mat_mercado",
         "name": "Matosinhos Mercado",
         "lat": 41.18562,
-        "lng": -8.69298
+        "lng": -8.69298,
+        "code": "MM1"
       }
     ],
     "shape": [
@@ -2803,37 +2979,43 @@
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_sao_mamede",
         "name": "S. Mamede Infesta",
         "lat": 41.19045,
-        "lng": -8.61345
+        "lng": -8.61345,
+        "code": "SMI1"
       },
       {
         "id": "stcp_padrao_legua",
         "name": "Padrão da Légua",
         "lat": 41.19245,
-        "lng": -8.64325
+        "lng": -8.64325,
+        "code": "PDL1"
       },
       {
         "id": "stcp_senhora_hora",
         "name": "Senhora da Hora",
         "lat": 41.18792,
-        "lng": -8.65432
+        "lng": -8.65432,
+        "code": "SH1"
       },
       {
         "id": "stcp_mat_camara",
         "name": "Câmara de Matosinhos",
         "lat": 41.18218,
-        "lng": -8.68818
+        "lng": -8.68818,
+        "code": "CMT1"
       },
       {
         "id": "stcp_mat_mercado",
         "name": "Matosinhos Mercado",
         "lat": 41.18562,
-        "lng": -8.69298
+        "lng": -8.69298,
+        "code": "MM1"
       }
     ],
     "shape": [
@@ -2899,37 +3081,43 @@
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_amial",
         "name": "Amial",
         "lat": 41.18225,
-        "lng": -8.61485
+        "lng": -8.61485,
+        "code": "AML1"
       },
       {
         "id": "stcp_monte_burgos",
         "name": "Monte dos Burgos",
         "lat": 41.18265,
-        "lng": -8.63185
+        "lng": -8.63185,
+        "code": "MBG1"
       },
       {
         "id": "stcp_padrao_legua",
         "name": "Padrão da Légua",
         "lat": 41.19245,
-        "lng": -8.64325
+        "lng": -8.64325,
+        "code": "PDL1"
       },
       {
         "id": "stcp_custoias",
         "name": "Custóias",
         "lat": 41.20368,
-        "lng": -8.64945
+        "lng": -8.64945,
+        "code": "CTS1"
       },
       {
         "id": "stcp_mat_mercado",
         "name": "Matosinhos Mercado",
         "lat": 41.18562,
-        "lng": -8.69298
+        "lng": -8.69298,
+        "code": "MM1"
       }
     ],
     "shape": [
@@ -2995,43 +3183,50 @@
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_massarelos",
         "name": "Massarelos",
         "lat": 41.14765,
-        "lng": -8.63265
+        "lng": -8.63265,
+        "code": "MSR1"
       },
       {
         "id": "stcp_fluvial",
         "name": "Fluvial",
         "lat": 41.14895,
-        "lng": -8.65625
+        "lng": -8.65625,
+        "code": "FLV1"
       },
       {
         "id": "stcp_mat_praia",
         "name": "Matosinhos Praia",
         "lat": 41.17635,
-        "lng": -8.69085
+        "lng": -8.69085,
+        "code": "MTP1"
       },
       {
         "id": "stcp_mat_mercado",
         "name": "Matosinhos Mercado",
         "lat": 41.18562,
-        "lng": -8.69298
+        "lng": -8.69298,
+        "code": "MM1"
       },
       {
         "id": "stcp_leca",
         "name": "Leça da Palmeira",
         "lat": 41.19665,
-        "lng": -8.69945
+        "lng": -8.69945,
+        "code": "LCP1"
       },
       {
         "id": "stcp_marshopping",
         "name": "Mar Shopping",
         "lat": 41.20945,
-        "lng": -8.68945
+        "lng": -8.68945,
+        "code": "MSH1"
       }
     ],
     "shape": [
@@ -3105,37 +3300,43 @@
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_senhora_hora",
         "name": "Senhora da Hora",
         "lat": 41.18792,
-        "lng": -8.65432
+        "lng": -8.65432,
+        "code": "SH1"
       },
       {
         "id": "stcp_santa_cruz",
         "name": "Santa Cruz Bispo",
         "lat": 41.20985,
-        "lng": -8.66845
+        "lng": -8.66845,
+        "code": "SCB1"
       },
       {
         "id": "stcp_marshopping",
         "name": "Mar Shopping",
         "lat": 41.20945,
-        "lng": -8.68945
+        "lng": -8.68945,
+        "code": "MSH1"
       },
       {
         "id": "stcp_perafita",
         "name": "Perafita",
         "lat": 41.21945,
-        "lng": -8.68625
+        "lng": -8.68625,
+        "code": "PRF1"
       },
       {
         "id": "stcp_leca",
         "name": "Leça da Palmeira",
         "lat": 41.19665,
-        "lng": -8.69945
+        "lng": -8.69945,
+        "code": "LCP1"
       }
     ],
     "shape": [
@@ -3201,43 +3402,50 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_trindade",
         "name": "Trindade",
         "lat": 41.15188,
-        "lng": -8.60986
+        "lng": -8.60986,
+        "code": "TRD1"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_amial",
         "name": "Amial",
         "lat": 41.18225,
-        "lng": -8.61485
+        "lng": -8.61485,
+        "code": "AML1"
       },
       {
         "id": "stcp_aguas_santas",
         "name": "Águas Santas",
         "lat": 41.20165,
-        "lng": -8.60845
+        "lng": -8.60845,
+        "code": "AGS1"
       },
       {
         "id": "stcp_gueifaes",
         "name": "Gueifães",
         "lat": 41.22485,
-        "lng": -8.61045
+        "lng": -8.61045,
+        "code": "GFS1"
       },
       {
         "id": "stcp_maia_forum",
         "name": "Maia (Fórum)",
         "lat": 41.23368,
-        "lng": -8.62168
+        "lng": -8.62168,
+        "code": "MAIA1"
       }
     ],
     "shape": [
@@ -3311,37 +3519,43 @@
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_monte_burgos",
         "name": "Monte dos Burgos",
         "lat": 41.18265,
-        "lng": -8.63185
+        "lng": -8.63185,
+        "code": "MBG1"
       },
       {
         "id": "stcp_custoias",
         "name": "Custóias",
         "lat": 41.20368,
-        "lng": -8.64945
+        "lng": -8.64945,
+        "code": "CTS1"
       },
       {
         "id": "stcp_moreira",
         "name": "Moreira",
         "lat": 41.24685,
-        "lng": -8.65125
+        "lng": -8.65125,
+        "code": "MRR1"
       },
       {
         "id": "stcp_aeroporto",
         "name": "Aeroporto",
         "lat": 41.23718,
-        "lng": -8.67042
+        "lng": -8.67042,
+        "code": "AERO1"
       }
     ],
     "shape": [
@@ -3407,37 +3621,43 @@
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_carvalhido",
         "name": "Carvalhido",
         "lat": 41.16845,
-        "lng": -8.62885
+        "lng": -8.62885,
+        "code": "CRV1"
       },
       {
         "id": "stcp_padrao_legua",
         "name": "Padrão da Légua",
         "lat": 41.19245,
-        "lng": -8.64325
+        "lng": -8.64325,
+        "code": "PDL1"
       },
       {
         "id": "stcp_custoias",
         "name": "Custóias",
         "lat": 41.20368,
-        "lng": -8.64945
+        "lng": -8.64945,
+        "code": "CTS1"
       },
       {
         "id": "stcp_moreira",
         "name": "Moreira",
         "lat": 41.24685,
-        "lng": -8.65125
+        "lng": -8.65125,
+        "code": "MRR1"
       },
       {
         "id": "stcp_aeroporto",
         "name": "Aeroporto",
         "lat": 41.23718,
-        "lng": -8.67042
+        "lng": -8.67042,
+        "code": "AERO1"
       }
     ],
     "shape": [
@@ -3503,31 +3723,36 @@
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_sao_mamede",
         "name": "S. Mamede Infesta",
         "lat": 41.19045,
-        "lng": -8.61345
+        "lng": -8.61345,
+        "code": "SMI1"
       },
       {
         "id": "stcp_aguas_santas",
         "name": "Águas Santas",
         "lat": 41.20165,
-        "lng": -8.60845
+        "lng": -8.60845,
+        "code": "AGS1"
       },
       {
         "id": "stcp_maia_forum",
         "name": "Maia (Fórum)",
         "lat": 41.23368,
-        "lng": -8.62168
+        "lng": -8.62168,
+        "code": "MAIA1"
       }
     ],
     "shape": [
@@ -3585,37 +3810,43 @@
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_sao_mamede",
         "name": "S. Mamede Infesta",
         "lat": 41.19045,
-        "lng": -8.61345
+        "lng": -8.61345,
+        "code": "SMI1"
       },
       {
         "id": "stcp_custoias",
         "name": "Custóias",
         "lat": 41.20368,
-        "lng": -8.64945
+        "lng": -8.64945,
+        "code": "CTS1"
       },
       {
         "id": "stcp_maia_forum",
         "name": "Maia (Fórum)",
         "lat": 41.23368,
-        "lng": -8.62168
+        "lng": -8.62168,
+        "code": "MAIA1"
       },
       {
         "id": "stcp_moreira",
         "name": "Moreira",
         "lat": 41.24685,
-        "lng": -8.65125
+        "lng": -8.65125,
+        "code": "MRR1"
       },
       {
         "id": "stcp_aeroporto",
         "name": "Aeroporto",
         "lat": 41.23718,
-        "lng": -8.67042
+        "lng": -8.67042,
+        "code": "AERO1"
       }
     ],
     "shape": [
@@ -3681,37 +3912,43 @@
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_pedroucos",
         "name": "Pedrouços",
         "lat": 41.19125,
-        "lng": -8.59145
+        "lng": -8.59145,
+        "code": "PDR1"
       },
       {
         "id": "stcp_aguas_santas",
         "name": "Águas Santas",
         "lat": 41.20165,
-        "lng": -8.60845
+        "lng": -8.60845,
+        "code": "AGS1"
       },
       {
         "id": "stcp_maia_forum",
         "name": "Maia (Fórum)",
         "lat": 41.23368,
-        "lng": -8.62168
+        "lng": -8.62168,
+        "code": "MAIA1"
       },
       {
         "id": "stcp_nogueira",
         "name": "Nogueira",
         "lat": 41.23985,
-        "lng": -8.59525
+        "lng": -8.59525,
+        "code": "NGR1"
       },
       {
         "id": "stcp_ismai",
         "name": "ISMAI",
         "lat": 41.26992,
-        "lng": -8.61768
+        "lng": -8.61768,
+        "code": "ISMA1"
       }
     ],
     "shape": [
@@ -3777,49 +4014,57 @@
         "id": "stcp_bolhao",
         "name": "Bolhão",
         "lat": 41.14998,
-        "lng": -8.60618
+        "lng": -8.60618,
+        "code": "BLH1"
       },
       {
         "id": "stcp_campo24",
         "name": "Campo 24 de Agosto",
         "lat": 41.14893,
-        "lng": -8.59881
+        "lng": -8.59881,
+        "code": "C24A1"
       },
       {
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_contumil",
         "name": "Contumil",
         "lat": 41.16618,
-        "lng": -8.57428
+        "lng": -8.57428,
+        "code": "CTM1"
       },
       {
         "id": "stcp_rio_tinto",
         "name": "Rio Tinto",
         "lat": 41.17958,
-        "lng": -8.54998
+        "lng": -8.54998,
+        "code": "RTT1"
       },
       {
         "id": "stcp_baguim",
         "name": "Baguim",
         "lat": 41.18192,
-        "lng": -8.53268
+        "lng": -8.53268,
+        "code": "BGM1"
       },
       {
         "id": "stcp_valongo",
         "name": "Valongo",
         "lat": 41.18865,
-        "lng": -8.49865
+        "lng": -8.49865,
+        "code": "VLG1"
       },
       {
         "id": "stcp_campo_val",
         "name": "Campo (Valongo)",
         "lat": 41.18125,
-        "lng": -8.50185
+        "lng": -8.50185,
+        "code": "CVL1"
       }
     ],
     "shape": [
@@ -3901,37 +4146,43 @@
         "id": "stcp_bolhao",
         "name": "Bolhão",
         "lat": 41.14998,
-        "lng": -8.60618
+        "lng": -8.60618,
+        "code": "BLH1"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_pedroucos",
         "name": "Pedrouços",
         "lat": 41.19125,
-        "lng": -8.59145
+        "lng": -8.59145,
+        "code": "PDR1"
       },
       {
         "id": "stcp_ermesinde",
         "name": "Ermesinde",
         "lat": 41.21245,
-        "lng": -8.55285
+        "lng": -8.55285,
+        "code": "ERM1"
       },
       {
         "id": "stcp_alfena",
         "name": "Alfena",
         "lat": 41.23845,
-        "lng": -8.52685
+        "lng": -8.52685,
+        "code": "ALFN1"
       }
     ],
     "shape": [
@@ -3997,37 +4248,43 @@
         "id": "stcp_bolhao",
         "name": "Bolhão",
         "lat": 41.14998,
-        "lng": -8.60618
+        "lng": -8.60618,
+        "code": "BLH1"
       },
       {
         "id": "stcp_campo24",
         "name": "Campo 24 de Agosto",
         "lat": 41.14893,
-        "lng": -8.59881
+        "lng": -8.59881,
+        "code": "C24A1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_ermesinde",
         "name": "Ermesinde",
         "lat": 41.21245,
-        "lng": -8.55285
+        "lng": -8.55285,
+        "code": "ERM1"
       },
       {
         "id": "stcp_valongo",
         "name": "Valongo",
         "lat": 41.18865,
-        "lng": -8.49865
+        "lng": -8.49865,
+        "code": "VLG1"
       },
       {
         "id": "stcp_sobrado",
         "name": "Sobrado",
         "lat": 41.20945,
-        "lng": -8.48645
+        "lng": -8.48645,
+        "code": "SBR1"
       }
     ],
     "shape": [
@@ -4093,31 +4350,36 @@
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_ermesinde",
         "name": "Ermesinde",
         "lat": 41.21245,
-        "lng": -8.55285
+        "lng": -8.55285,
+        "code": "ERM1"
       },
       {
         "id": "stcp_alfena",
         "name": "Alfena",
         "lat": 41.23845,
-        "lng": -8.52685
+        "lng": -8.52685,
+        "code": "ALFN1"
       }
     ],
     "shape": [
@@ -4175,37 +4437,43 @@
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_rio_tinto",
         "name": "Rio Tinto",
         "lat": 41.17958,
-        "lng": -8.54998
+        "lng": -8.54998,
+        "code": "RTT1"
       },
       {
         "id": "stcp_baguim",
         "name": "Baguim",
         "lat": 41.18192,
-        "lng": -8.53268
+        "lng": -8.53268,
+        "code": "BGM1"
       },
       {
         "id": "stcp_valongo",
         "name": "Valongo",
         "lat": 41.18865,
-        "lng": -8.49865
+        "lng": -8.49865,
+        "code": "VLG1"
       }
     ],
     "shape": [
@@ -4271,31 +4539,36 @@
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_pedroucos",
         "name": "Pedrouços",
         "lat": 41.19125,
-        "lng": -8.59145
+        "lng": -8.59145,
+        "code": "PDR1"
       },
       {
         "id": "stcp_aguas_santas",
         "name": "Águas Santas",
         "lat": 41.20165,
-        "lng": -8.60845
+        "lng": -8.60845,
+        "code": "AGS1"
       },
       {
         "id": "stcp_ermesinde",
         "name": "Ermesinde",
         "lat": 41.21245,
-        "lng": -8.55285
+        "lng": -8.55285,
+        "code": "ERM1"
       },
       {
         "id": "stcp_valongo",
         "name": "Valongo",
         "lat": 41.18865,
-        "lng": -8.49865
+        "lng": -8.49865,
+        "code": "VLG1"
       }
     ],
     "shape": [
@@ -4353,37 +4626,43 @@
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_contumil",
         "name": "Contumil",
         "lat": 41.16618,
-        "lng": -8.57428
+        "lng": -8.57428,
+        "code": "CTM1"
       },
       {
         "id": "stcp_rio_tinto",
         "name": "Rio Tinto",
         "lat": 41.17958,
-        "lng": -8.54998
+        "lng": -8.54998,
+        "code": "RTT1"
       },
       {
         "id": "stcp_baguim",
         "name": "Baguim",
         "lat": 41.18192,
-        "lng": -8.53268
+        "lng": -8.53268,
+        "code": "BGM1"
       },
       {
         "id": "stcp_campo_val",
         "name": "Campo (Valongo)",
         "lat": 41.18125,
-        "lng": -8.50185
+        "lng": -8.50185,
+        "code": "CVL1"
       }
     ],
     "shape": [
@@ -4449,31 +4728,36 @@
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_pedroucos",
         "name": "Pedrouços",
         "lat": 41.19125,
-        "lng": -8.59145
+        "lng": -8.59145,
+        "code": "PDR1"
       },
       {
         "id": "stcp_ermesinde",
         "name": "Ermesinde",
         "lat": 41.21245,
-        "lng": -8.55285
+        "lng": -8.55285,
+        "code": "ERM1"
       },
       {
         "id": "stcp_alfena",
         "name": "Alfena",
         "lat": 41.23845,
-        "lng": -8.52685
+        "lng": -8.52685,
+        "code": "ALFN1"
       },
       {
         "id": "stcp_sobrado",
         "name": "Sobrado",
         "lat": 41.20945,
-        "lng": -8.48645
+        "lng": -8.48645,
+        "code": "SBR1"
       }
     ],
     "shape": [
@@ -4531,37 +4815,43 @@
         "id": "stcp_bolhao",
         "name": "Bolhão",
         "lat": 41.14998,
-        "lng": -8.60618
+        "lng": -8.60618,
+        "code": "BLH1"
       },
       {
         "id": "stcp_campo24",
         "name": "Campo 24 de Agosto",
         "lat": 41.14893,
-        "lng": -8.59881
+        "lng": -8.59881,
+        "code": "C24A1"
       },
       {
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_valbom",
         "name": "Valbom",
         "lat": 41.14045,
-        "lng": -8.55825
+        "lng": -8.55825,
+        "code": "VLB1"
       },
       {
         "id": "stcp_gondomar",
         "name": "Gondomar (Souto)",
         "lat": 41.14465,
-        "lng": -8.53245
+        "lng": -8.53245,
+        "code": "GND1"
       },
       {
         "id": "stcp_s_cosme",
         "name": "S. Cosme",
         "lat": 41.14825,
-        "lng": -8.52285
+        "lng": -8.52285,
+        "code": "SCM1"
       }
     ],
     "shape": [
@@ -4627,37 +4917,43 @@
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_batalha",
         "name": "Batalha",
         "lat": 41.14545,
-        "lng": -8.60645
+        "lng": -8.60645,
+        "code": "BTL1"
       },
       {
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_valbom",
         "name": "Valbom",
         "lat": 41.14045,
-        "lng": -8.55825
+        "lng": -8.55825,
+        "code": "VLB1"
       },
       {
         "id": "stcp_gramido",
         "name": "Gramido",
         "lat": 41.13285,
-        "lng": -8.55245
+        "lng": -8.55245,
+        "code": "GRM1"
       },
       {
         "id": "stcp_jovim",
         "name": "Jovim",
         "lat": 41.12465,
-        "lng": -8.51425
+        "lng": -8.51425,
+        "code": "JVM1"
       }
     ],
     "shape": [
@@ -4723,31 +5019,36 @@
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_contumil",
         "name": "Contumil",
         "lat": 41.16618,
-        "lng": -8.57428
+        "lng": -8.57428,
+        "code": "CTM1"
       },
       {
         "id": "stcp_areias",
         "name": "Areias",
         "lat": 41.16045,
-        "lng": -8.53425
+        "lng": -8.53425,
+        "code": "ARSG1"
       },
       {
         "id": "stcp_fanzeres",
         "name": "Fânzeres",
         "lat": 41.17218,
-        "lng": -8.50828
+        "lng": -8.50828,
+        "code": "FNZ1"
       },
       {
         "id": "stcp_sp_fins",
         "name": "S. Pedro da Cova",
         "lat": 41.15865,
-        "lng": -8.50425
+        "lng": -8.50425,
+        "code": "SPC1"
       }
     ],
     "shape": [
@@ -4805,31 +5106,36 @@
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_dragao",
         "name": "Estádio do Dragão",
         "lat": 41.16048,
-        "lng": -8.58195
+        "lng": -8.58195,
+        "code": "DRG1"
       },
       {
         "id": "stcp_rio_tinto",
         "name": "Rio Tinto",
         "lat": 41.17958,
-        "lng": -8.54998
+        "lng": -8.54998,
+        "code": "RTT1"
       },
       {
         "id": "stcp_fanzeres",
         "name": "Fânzeres",
         "lat": 41.17218,
-        "lng": -8.50828
+        "lng": -8.50828,
+        "code": "FNZ1"
       }
     ],
     "shape": [
@@ -4887,31 +5193,36 @@
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_rio_tinto",
         "name": "Rio Tinto",
         "lat": 41.17958,
-        "lng": -8.54998
+        "lng": -8.54998,
+        "code": "RTT1"
       },
       {
         "id": "stcp_areias",
         "name": "Areias",
         "lat": 41.16045,
-        "lng": -8.53425
+        "lng": -8.53425,
+        "code": "ARSG1"
       },
       {
         "id": "stcp_gondomar",
         "name": "Gondomar (Souto)",
         "lat": 41.14465,
-        "lng": -8.53245
+        "lng": -8.53245,
+        "code": "GND1"
       }
     ],
     "shape": [
@@ -4969,37 +5280,43 @@
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_dragao",
         "name": "Estádio do Dragão",
         "lat": 41.16048,
-        "lng": -8.58195
+        "lng": -8.58195,
+        "code": "DRG1"
       },
       {
         "id": "stcp_contumil",
         "name": "Contumil",
         "lat": 41.16618,
-        "lng": -8.57428
+        "lng": -8.57428,
+        "code": "CTM1"
       },
       {
         "id": "stcp_areias",
         "name": "Areias",
         "lat": 41.16045,
-        "lng": -8.53425
+        "lng": -8.53425,
+        "code": "ARSG1"
       },
       {
         "id": "stcp_gondomar",
         "name": "Gondomar (Souto)",
         "lat": 41.14465,
-        "lng": -8.53245
+        "lng": -8.53245,
+        "code": "GND1"
       },
       {
         "id": "stcp_s_cosme",
         "name": "S. Cosme",
         "lat": 41.14825,
-        "lng": -8.52285
+        "lng": -8.52285,
+        "code": "SCM1"
       }
     ],
     "shape": [
@@ -5065,31 +5382,36 @@
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_freixo",
         "name": "Freixo",
         "lat": 41.14225,
-        "lng": -8.57645
+        "lng": -8.57645,
+        "code": "FRX1"
       },
       {
         "id": "stcp_valbom",
         "name": "Valbom",
         "lat": 41.14045,
-        "lng": -8.55825
+        "lng": -8.55825,
+        "code": "VLB1"
       },
       {
         "id": "stcp_gondomar",
         "name": "Gondomar (Souto)",
         "lat": 41.14465,
-        "lng": -8.53245
+        "lng": -8.53245,
+        "code": "GND1"
       },
       {
         "id": "stcp_fanzeres",
         "name": "Fânzeres",
         "lat": 41.17218,
-        "lng": -8.50828
+        "lng": -8.50828,
+        "code": "FNZ1"
       }
     ],
     "shape": [
@@ -5147,49 +5469,57 @@
         "id": "stcp_trindade",
         "name": "Trindade",
         "lat": 41.15188,
-        "lng": -8.60986
+        "lng": -8.60986,
+        "code": "TRD1"
       },
       {
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_sao_bento",
         "name": "São Bento",
         "lat": 41.14535,
-        "lng": -8.61028
+        "lng": -8.61028,
+        "code": "SB1"
       },
       {
         "id": "stcp_cais_gaia",
         "name": "Cais de Gaia",
         "lat": 41.13785,
-        "lng": -8.61345
+        "lng": -8.61345,
+        "code": "CGA1"
       },
       {
         "id": "stcp_gen_torres",
         "name": "General Torres",
         "lat": 41.13325,
-        "lng": -8.60795
+        "lng": -8.60795,
+        "code": "GT1"
       },
       {
         "id": "stcp_camara_gaia",
         "name": "Câmara de Gaia",
         "lat": 41.12938,
-        "lng": -8.60598
+        "lng": -8.60598,
+        "code": "CMG1"
       },
       {
         "id": "stcp_d_joao_ii",
         "name": "D. João II",
         "lat": 41.12028,
-        "lng": -8.60582
+        "lng": -8.60582,
+        "code": "DJ2"
       },
       {
         "id": "stcp_santo_ovidio",
         "name": "Santo Ovídio",
         "lat": 41.11572,
-        "lng": -8.60638
+        "lng": -8.60638,
+        "code": "SOV1"
       }
     ],
     "shape": [
@@ -5271,43 +5601,50 @@
         "id": "stcp_trindade",
         "name": "Trindade",
         "lat": 41.15188,
-        "lng": -8.60986
+        "lng": -8.60986,
+        "code": "TRD1"
       },
       {
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_sao_bento",
         "name": "São Bento",
         "lat": 41.14535,
-        "lng": -8.61028
+        "lng": -8.61028,
+        "code": "SB1"
       },
       {
         "id": "stcp_cais_gaia",
         "name": "Cais de Gaia",
         "lat": 41.13785,
-        "lng": -8.61345
+        "lng": -8.61345,
+        "code": "CGA1"
       },
       {
         "id": "stcp_gen_torres",
         "name": "General Torres",
         "lat": 41.13325,
-        "lng": -8.60795
+        "lng": -8.60795,
+        "code": "GT1"
       },
       {
         "id": "stcp_gaiashopping",
         "name": "GaiaShopping",
         "lat": 41.11745,
-        "lng": -8.62245
+        "lng": -8.62245,
+        "code": "GSH1"
       },
       {
         "id": "stcp_valadares",
         "name": "Valadares",
         "lat": 41.09565,
-        "lng": -8.63485
+        "lng": -8.63485,
+        "code": "VLD1"
       }
     ],
     "shape": [
@@ -5381,31 +5718,36 @@
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_arrabida",
         "name": "ArrábidaShopping",
         "lat": 41.14265,
-        "lng": -8.63685
+        "lng": -8.63685,
+        "code": "ARB1"
       },
       {
         "id": "stcp_cais_gaia",
         "name": "Cais de Gaia",
         "lat": 41.13785,
-        "lng": -8.61345
+        "lng": -8.61345,
+        "code": "CGA1"
       },
       {
         "id": "stcp_canidelo",
         "name": "Canidelo",
         "lat": 41.12465,
-        "lng": -8.64785
+        "lng": -8.64785,
+        "code": "CND1"
       },
       {
         "id": "stcp_madalena",
         "name": "Madalena",
         "lat": 41.11045,
-        "lng": -8.64385
+        "lng": -8.64385,
+        "code": "MD1"
       }
     ],
     "shape": [
@@ -5463,31 +5805,36 @@
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_arrabida",
         "name": "ArrábidaShopping",
         "lat": 41.14265,
-        "lng": -8.63685
+        "lng": -8.63685,
+        "code": "ARB1"
       },
       {
         "id": "stcp_gaiashopping",
         "name": "GaiaShopping",
         "lat": 41.11745,
-        "lng": -8.62245
+        "lng": -8.62245,
+        "code": "GSH1"
       },
       {
         "id": "stcp_santo_ovidio",
         "name": "Santo Ovídio",
         "lat": 41.11572,
-        "lng": -8.60638
+        "lng": -8.60638,
+        "code": "SOV1"
       },
       {
         "id": "stcp_vila_este",
         "name": "Vila d'Este",
         "lat": 41.10812,
-        "lng": -8.58355
+        "lng": -8.58355,
+        "code": "VE1"
       }
     ],
     "shape": [
@@ -5545,43 +5892,50 @@
         "id": "stcp_bolhao",
         "name": "Bolhão",
         "lat": 41.14998,
-        "lng": -8.60618
+        "lng": -8.60618,
+        "code": "BLH1"
       },
       {
         "id": "stcp_batalha",
         "name": "Batalha",
         "lat": 41.14545,
-        "lng": -8.60645
+        "lng": -8.60645,
+        "code": "BTL1"
       },
       {
         "id": "stcp_sao_bento",
         "name": "São Bento",
         "lat": 41.14535,
-        "lng": -8.61028
+        "lng": -8.61028,
+        "code": "SB1"
       },
       {
         "id": "stcp_gen_torres",
         "name": "General Torres",
         "lat": 41.13325,
-        "lng": -8.60795
+        "lng": -8.60795,
+        "code": "GT1"
       },
       {
         "id": "stcp_camara_gaia",
         "name": "Câmara de Gaia",
         "lat": 41.12938,
-        "lng": -8.60598
+        "lng": -8.60598,
+        "code": "CMG1"
       },
       {
         "id": "stcp_oliv_douro",
         "name": "Oliveira do Douro",
         "lat": 41.12865,
-        "lng": -8.58425
+        "lng": -8.58425,
+        "code": "OD1"
       },
       {
         "id": "stcp_avintes",
         "name": "Avintes",
         "lat": 41.10885,
-        "lng": -8.55645
+        "lng": -8.55645,
+        "code": "AVT1"
       }
     ],
     "shape": [
@@ -5655,37 +6009,43 @@
         "id": "stcp_bolhao",
         "name": "Bolhão",
         "lat": 41.14998,
-        "lng": -8.60618
+        "lng": -8.60618,
+        "code": "BLH1"
       },
       {
         "id": "stcp_sao_bento",
         "name": "São Bento",
         "lat": 41.14535,
-        "lng": -8.61028
+        "lng": -8.61028,
+        "code": "SB1"
       },
       {
         "id": "stcp_gen_torres",
         "name": "General Torres",
         "lat": 41.13325,
-        "lng": -8.60795
+        "lng": -8.60795,
+        "code": "GT1"
       },
       {
         "id": "stcp_d_joao_ii",
         "name": "D. João II",
         "lat": 41.12028,
-        "lng": -8.60582
+        "lng": -8.60582,
+        "code": "DJ2"
       },
       {
         "id": "stcp_santo_ovidio",
         "name": "Santo Ovídio",
         "lat": 41.11572,
-        "lng": -8.60638
+        "lng": -8.60638,
+        "code": "SOV1"
       },
       {
         "id": "stcp_vila_este",
         "name": "Vila d'Este",
         "lat": 41.10812,
-        "lng": -8.58355
+        "lng": -8.58355,
+        "code": "VE1"
       }
     ],
     "shape": [
@@ -5751,43 +6111,50 @@
         "id": "stcp_trindade",
         "name": "Trindade",
         "lat": 41.15188,
-        "lng": -8.60986
+        "lng": -8.60986,
+        "code": "TRD1"
       },
       {
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_sao_bento",
         "name": "São Bento",
         "lat": 41.14535,
-        "lng": -8.61028
+        "lng": -8.61028,
+        "code": "SB1"
       },
       {
         "id": "stcp_gen_torres",
         "name": "General Torres",
         "lat": 41.13325,
-        "lng": -8.60795
+        "lng": -8.60795,
+        "code": "GT1"
       },
       {
         "id": "stcp_camara_gaia",
         "name": "Câmara de Gaia",
         "lat": 41.12938,
-        "lng": -8.60598
+        "lng": -8.60598,
+        "code": "CMG1"
       },
       {
         "id": "stcp_santo_ovidio",
         "name": "Santo Ovídio",
         "lat": 41.11572,
-        "lng": -8.60638
+        "lng": -8.60638,
+        "code": "SOV1"
       },
       {
         "id": "stcp_madalena",
         "name": "Madalena",
         "lat": 41.11045,
-        "lng": -8.64385
+        "lng": -8.64385,
+        "code": "MD1"
       }
     ],
     "shape": [
@@ -5861,31 +6228,36 @@
         "id": "stcp_santo_ovidio",
         "name": "Santo Ovídio",
         "lat": 41.11572,
-        "lng": -8.60638
+        "lng": -8.60638,
+        "code": "SOV1"
       },
       {
         "id": "stcp_d_joao_ii",
         "name": "D. João II",
         "lat": 41.12028,
-        "lng": -8.60582
+        "lng": -8.60582,
+        "code": "DJ2"
       },
       {
         "id": "stcp_oliv_douro",
         "name": "Oliveira do Douro",
         "lat": 41.12865,
-        "lng": -8.58425
+        "lng": -8.58425,
+        "code": "OD1"
       },
       {
         "id": "stcp_avintes",
         "name": "Avintes",
         "lat": 41.10885,
-        "lng": -8.55645
+        "lng": -8.55645,
+        "code": "AVT1"
       },
       {
         "id": "stcp_vila_este",
         "name": "Vila d'Este",
         "lat": 41.10812,
-        "lng": -8.58355
+        "lng": -8.58355,
+        "code": "VE1"
       }
     ],
     "shape": [
@@ -5943,43 +6315,50 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_massarelos",
         "name": "Massarelos",
         "lat": 41.14765,
-        "lng": -8.63265
+        "lng": -8.63265,
+        "code": "MSR1"
       },
       {
         "id": "stcp_fluvial",
         "name": "Fluvial",
         "lat": 41.14895,
-        "lng": -8.65625
+        "lng": -8.65625,
+        "code": "FLV1"
       },
       {
         "id": "stcp_foz",
         "name": "Foz do Douro",
         "lat": 41.15365,
-        "lng": -8.67525
+        "lng": -8.67525,
+        "code": "FOZ1"
       },
       {
         "id": "stcp_castelo_queijo",
         "name": "Castelo do Queijo",
         "lat": 41.16845,
-        "lng": -8.68945
+        "lng": -8.68945,
+        "code": "CQ1"
       },
       {
         "id": "stcp_mat_mercado",
         "name": "Matosinhos Mercado",
         "lat": 41.18562,
-        "lng": -8.69298
+        "lng": -8.69298,
+        "code": "MM1"
       }
     ],
     "shape": [
@@ -6053,37 +6432,43 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_trindade",
         "name": "Trindade",
         "lat": 41.15188,
-        "lng": -8.60986
+        "lng": -8.60986,
+        "code": "TRD1"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_ermesinde",
         "name": "Ermesinde",
         "lat": 41.21245,
-        "lng": -8.55285
+        "lng": -8.55285,
+        "code": "ERM1"
       }
     ],
     "shape": [
@@ -6149,37 +6534,43 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_trindade",
         "name": "Trindade",
         "lat": 41.15188,
-        "lng": -8.60986
+        "lng": -8.60986,
+        "code": "TRD1"
       },
       {
         "id": "stcp_marques",
         "name": "Marquês",
         "lat": 41.16132,
-        "lng": -8.60428
+        "lng": -8.60428,
+        "code": "MRQ1"
       },
       {
         "id": "stcp_amial",
         "name": "Amial",
         "lat": 41.18225,
-        "lng": -8.61485
+        "lng": -8.61485,
+        "code": "AML1"
       },
       {
         "id": "stcp_maia_forum",
         "name": "Maia (Fórum)",
         "lat": 41.23368,
-        "lng": -8.62168
+        "lng": -8.62168,
+        "code": "MAIA1"
       },
       {
         "id": "stcp_aeroporto",
         "name": "Aeroporto",
         "lat": 41.23718,
-        "lng": -8.67042
+        "lng": -8.67042,
+        "code": "AERO1"
       }
     ],
     "shape": [
@@ -6245,31 +6636,36 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_ramalde",
         "name": "Ramalde",
         "lat": 41.17268,
-        "lng": -8.64272
+        "lng": -8.64272,
+        "code": "RML1"
       },
       {
         "id": "stcp_senhora_hora",
         "name": "Senhora da Hora",
         "lat": 41.18792,
-        "lng": -8.65432
+        "lng": -8.65432,
+        "code": "SH1"
       },
       {
         "id": "stcp_mat_mercado",
         "name": "Matosinhos Mercado",
         "lat": 41.18562,
-        "lng": -8.69298
+        "lng": -8.69298,
+        "code": "MM1"
       }
     ],
     "shape": [
@@ -6327,31 +6723,36 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_campo24",
         "name": "Campo 24 de Agosto",
         "lat": 41.14893,
-        "lng": -8.59881
+        "lng": -8.59881,
+        "code": "C24A1"
       },
       {
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_rio_tinto",
         "name": "Rio Tinto",
         "lat": 41.17958,
-        "lng": -8.54998
+        "lng": -8.54998,
+        "code": "RTT1"
       },
       {
         "id": "stcp_valongo",
         "name": "Valongo",
         "lat": 41.18865,
-        "lng": -8.49865
+        "lng": -8.49865,
+        "code": "VLG1"
       }
     ],
     "shape": [
@@ -6409,37 +6810,43 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_campo24",
         "name": "Campo 24 de Agosto",
         "lat": 41.14893,
-        "lng": -8.59881
+        "lng": -8.59881,
+        "code": "C24A1"
       },
       {
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_valbom",
         "name": "Valbom",
         "lat": 41.14045,
-        "lng": -8.55825
+        "lng": -8.55825,
+        "code": "VLB1"
       },
       {
         "id": "stcp_gondomar",
         "name": "Gondomar (Souto)",
         "lat": 41.14465,
-        "lng": -8.53245
+        "lng": -8.53245,
+        "code": "GND1"
       },
       {
         "id": "stcp_fanzeres",
         "name": "Fânzeres",
         "lat": 41.17218,
-        "lng": -8.50828
+        "lng": -8.50828,
+        "code": "FNZ1"
       }
     ],
     "shape": [
@@ -6505,43 +6912,50 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_sao_bento",
         "name": "São Bento",
         "lat": 41.14535,
-        "lng": -8.61028
+        "lng": -8.61028,
+        "code": "SB1"
       },
       {
         "id": "stcp_cais_gaia",
         "name": "Cais de Gaia",
         "lat": 41.13785,
-        "lng": -8.61345
+        "lng": -8.61345,
+        "code": "CGA1"
       },
       {
         "id": "stcp_gen_torres",
         "name": "General Torres",
         "lat": 41.13325,
-        "lng": -8.60795
+        "lng": -8.60795,
+        "code": "GT1"
       },
       {
         "id": "stcp_camara_gaia",
         "name": "Câmara de Gaia",
         "lat": 41.12938,
-        "lng": -8.60598
+        "lng": -8.60598,
+        "code": "CMG1"
       },
       {
         "id": "stcp_santo_ovidio",
         "name": "Santo Ovídio",
         "lat": 41.11572,
-        "lng": -8.60638
+        "lng": -8.60638,
+        "code": "SOV1"
       },
       {
         "id": "stcp_vila_este",
         "name": "Vila d'Este",
         "lat": 41.10812,
-        "lng": -8.58355
+        "lng": -8.58355,
+        "code": "VE1"
       }
     ],
     "shape": [
@@ -6615,37 +7029,43 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_arrabida",
         "name": "ArrábidaShopping",
         "lat": 41.14265,
-        "lng": -8.63685
+        "lng": -8.63685,
+        "code": "ARB1"
       },
       {
         "id": "stcp_gaiashopping",
         "name": "GaiaShopping",
         "lat": 41.11745,
-        "lng": -8.62245
+        "lng": -8.62245,
+        "code": "GSH1"
       },
       {
         "id": "stcp_canidelo",
         "name": "Canidelo",
         "lat": 41.12465,
-        "lng": -8.64785
+        "lng": -8.64785,
+        "code": "CND1"
       },
       {
         "id": "stcp_madalena",
         "name": "Madalena",
         "lat": 41.11045,
-        "lng": -8.64385
+        "lng": -8.64385,
+        "code": "MD1"
       }
     ],
     "shape": [
@@ -6711,37 +7131,43 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_trindade",
         "name": "Trindade",
         "lat": 41.15188,
-        "lng": -8.60986
+        "lng": -8.60986,
+        "code": "TRD1"
       },
       {
         "id": "stcp_constituicao",
         "name": "Constituição",
         "lat": 41.16565,
-        "lng": -8.61325
+        "lng": -8.61325,
+        "code": "CST1"
       },
       {
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       },
       {
         "id": "stcp_sao_mamede",
         "name": "S. Mamede Infesta",
         "lat": 41.19045,
-        "lng": -8.61345
+        "lng": -8.61345,
+        "code": "SMI1"
       },
       {
         "id": "stcp_custoias",
         "name": "Custóias",
         "lat": 41.20368,
-        "lng": -8.64945
+        "lng": -8.64945,
+        "code": "CTS1"
       }
     ],
     "shape": [
@@ -6807,43 +7233,50 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_cordoaria",
         "name": "Cordoaria",
         "lat": 41.14625,
-        "lng": -8.61645
+        "lng": -8.61645,
+        "code": "CRD1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_bessa",
         "name": "Bessa",
         "lat": 41.16155,
-        "lng": -8.64165
+        "lng": -8.64165,
+        "code": "BS2"
       },
       {
         "id": "stcp_viso",
         "name": "Viso",
         "lat": 41.17812,
-        "lng": -8.64762
+        "lng": -8.64762,
+        "code": "VSO1"
       },
       {
         "id": "stcp_monte_burgos",
         "name": "Monte dos Burgos",
         "lat": 41.18265,
-        "lng": -8.63185
+        "lng": -8.63185,
+        "code": "MBG1"
       },
       {
         "id": "stcp_senhora_hora",
         "name": "Senhora da Hora",
         "lat": 41.18792,
-        "lng": -8.65432
+        "lng": -8.65432,
+        "code": "SH1"
       }
     ],
     "shape": [
@@ -6917,43 +7350,50 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_batalha",
         "name": "Batalha",
         "lat": 41.14545,
-        "lng": -8.60645
+        "lng": -8.60645,
+        "code": "BTL1"
       },
       {
         "id": "stcp_campanha",
         "name": "Campanhã",
         "lat": 41.15064,
-        "lng": -8.58562
+        "lng": -8.58562,
+        "code": "CMP1"
       },
       {
         "id": "stcp_contumil",
         "name": "Contumil",
         "lat": 41.16618,
-        "lng": -8.57428
+        "lng": -8.57428,
+        "code": "CTM1"
       },
       {
         "id": "stcp_dragao",
         "name": "Estádio do Dragão",
         "lat": 41.16048,
-        "lng": -8.58195
+        "lng": -8.58195,
+        "code": "DRG1"
       },
       {
         "id": "stcp_areosa",
         "name": "Areosa",
         "lat": 41.18065,
-        "lng": -8.58615
+        "lng": -8.58615,
+        "code": "ARS1"
       },
       {
         "id": "stcp_hosp_sj",
         "name": "Hospital São João",
         "lat": 41.18288,
-        "lng": -8.60198
+        "lng": -8.60198,
+        "code": "HSJ1"
       }
     ],
     "shape": [
@@ -7027,37 +7467,43 @@
         "id": "stcp_aliados",
         "name": "Aliados",
         "lat": 41.14862,
-        "lng": -8.61082
+        "lng": -8.61082,
+        "code": "ALD1"
       },
       {
         "id": "stcp_casa_musica",
         "name": "Casa da Música",
         "lat": 41.15835,
-        "lng": -8.62905
+        "lng": -8.62905,
+        "code": "CMS3"
       },
       {
         "id": "stcp_pinheiro_manso",
         "name": "Pinheiro Manso",
         "lat": 41.16125,
-        "lng": -8.64585
+        "lng": -8.64585,
+        "code": "PMN1"
       },
       {
         "id": "stcp_castelo_queijo",
         "name": "Castelo do Queijo",
         "lat": 41.16845,
-        "lng": -8.68945
+        "lng": -8.68945,
+        "code": "CQ1"
       },
       {
         "id": "stcp_mat_praia",
         "name": "Matosinhos Praia",
         "lat": 41.17635,
-        "lng": -8.69085
+        "lng": -8.69085,
+        "code": "MTP1"
       },
       {
         "id": "stcp_leca",
         "name": "Leça da Palmeira",
         "lat": 41.19665,
-        "lng": -8.69945
+        "lng": -8.69945,
+        "code": "LCP1"
       }
     ],
     "shape": [

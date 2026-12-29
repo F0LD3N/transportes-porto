@@ -9,11 +9,19 @@ import {
   getUpcomingDepartures,
   PORTO_CENTER,
   stationMap,
+  stations,
 } from "@/lib/metro-engine";
-import { stcpLineMap, stcpLines, stcpStopMap } from "@/lib/stcp-engine";
+import {
+  allStcpStops,
+  haversineMeters,
+  stcpLineMap,
+  stcpLines,
+  stcpStopMap,
+} from "@/lib/stcp-engine";
 import Sidebar from "@/components/Sidebar";
 import BottomBar from "@/components/BottomBar";
 import DetailPanel from "@/components/DetailPanel";
+import NearbyModal, { type NearbyCandidate } from "@/components/NearbyModal";
 import {
   ALL_LINE_IDS,
   type ActiveTrain,
@@ -80,6 +88,15 @@ export default function MetroApp() {
   const [selectedStcpStopId, setSelectedStcpStopId] = useState<string | null>(
     null
   );
+  const [selectedStcpLineId, setSelectedStcpLineId] = useState<string | null>(
+    null
+  );
+
+  const [locating, setLocating] = useState(false);
+  const [nearbyCandidates, setNearbyCandidates] = useState<NearbyCandidate[]>(
+    []
+  );
+  const [geoNotice, setGeoNotice] = useState<string | null>(null);
 
   const [is3D, setIs3D] = useState<boolean>(true);
   const [simClockSec, setSimClockSec] = useState<number | null>(null);
@@ -132,6 +149,13 @@ export default function MetroApp() {
     };
   }, [mode]);
 
+  const showGeoNotice = useCallback((msg: string) => {
+    setGeoNotice(msg);
+    setTimeout(() => {
+      setGeoNotice((cur) => (cur === msg ? null : cur));
+    }, 4000);
+  }, []);
+
   const triggerFlyTo = useCallback(
     (lng: number, lat: number, zoom: number) => {
       flyNonceRef.current += 1;
@@ -139,6 +163,14 @@ export default function MetroApp() {
     },
     []
   );
+
+  const clearAllSelections = useCallback(() => {
+    setSelectedStationId(null);
+    setSelectedTrainId(null);
+    setSelectedStcpVehicleId(null);
+    setSelectedStcpStopId(null);
+    setSelectedStcpLineId(null);
+  }, []);
 
   const handleTick = useCallback((simSec: number, trains: ActiveTrain[]) => {
     setSimClockSec(simSec);
@@ -154,13 +186,14 @@ export default function MetroApp() {
     []
   );
 
-  const handleChangeMode = useCallback((nextMode: TransitMode) => {
-    setMode(nextMode);
-    setSelectedStationId(null);
-    setSelectedTrainId(null);
-    setSelectedStcpVehicleId(null);
-    setSelectedStcpStopId(null);
-  }, []);
+  const handleChangeMode = useCallback(
+    (nextMode: TransitMode) => {
+      setMode(nextMode);
+      clearAllSelections();
+      setNearbyCandidates([]);
+    },
+    [clearAllSelections]
+  );
 
   const handleToggleLine = useCallback((lineId: LineId) => {
     setVisibleLines((prev) => {
@@ -179,44 +212,48 @@ export default function MetroApp() {
     setVisibleLines(new Set(ALL_LINE_IDS));
   }, []);
 
-  // Clicking a group highlights/shows ALL lines in that group
-  const handleSelectStcpGroup = useCallback((groupId: StcpGroupId) => {
-    const group = STCP_GROUP_MAP.get(groupId);
-    if (!group) return;
-    setSelectedStcpVehicleId(null);
-    setSelectedStcpStopId(null);
-    setVisibleStcpLines((prev) => {
-      const allSelected =
-        prev.size === group.lineIds.length &&
-        group.lineIds.every((id) => prev.has(id));
-      if (allSelected) {
-        return new Set(DEFAULT_ACTIVE_STCP_LINES);
-      }
-      return new Set(group.lineIds);
-    });
-  }, []);
-
-  // Clicking an individual STCP line focuses that single line & centers gently on it
-  const handleFocusStcpLine = useCallback(
-    (lineId: string) => {
+  // Select/activate all lines of a STCP group
+  const handleSelectStcpGroup = useCallback(
+    (groupId: StcpGroupId, forceActivate = false) => {
+      const group = STCP_GROUP_MAP.get(groupId);
+      if (!group) return;
       setSelectedStcpVehicleId(null);
       setSelectedStcpStopId(null);
+      setSelectedStcpLineId(null);
       setVisibleStcpLines((prev) => {
-        if (prev.size === 1 && prev.has(lineId)) {
+        const allSelected =
+          prev.size === group.lineIds.length &&
+          group.lineIds.every((id) => prev.has(id));
+        if (!forceActivate && allSelected) {
           return new Set(DEFAULT_ACTIVE_STCP_LINES);
         }
-        return new Set([lineId]);
+        return new Set(group.lineIds);
       });
+    },
+    []
+  );
+
+  // Focusing an individual STCP line highlights it AND opens its ordered stops list
+  const handleFocusStcpLine = useCallback(
+    (lineId: string) => {
+      setSelectedStationId(null);
+      setSelectedTrainId(null);
+      setSelectedStcpVehicleId(null);
+      setSelectedStcpStopId(null);
+      setSelectedStcpLineId(lineId);
+      setVisibleStcpLines(new Set([lineId]));
+
       const line = stcpLineMap.get(lineId);
       if (line && line.stops.length > 0) {
         const mid = line.stops[Math.floor(line.stops.length / 2)];
-        triggerFlyTo(mid.lng, mid.lat, 13.0);
+        triggerFlyTo(mid.lng, mid.lat, 12.9);
       }
     },
     [triggerFlyTo]
   );
 
   const handleResetStcpLines = useCallback(() => {
+    setSelectedStcpLineId(null);
     setVisibleStcpLines(new Set(DEFAULT_ACTIVE_STCP_LINES));
   }, []);
 
@@ -225,6 +262,7 @@ export default function MetroApp() {
     setSelectedTrainId(null);
     setSelectedStcpVehicleId(null);
     setSelectedStcpStopId(null);
+    setSelectedStcpLineId(null);
     setSelectedStationId(stationId);
     if (st) {
       setVisibleLines((prev) => {
@@ -246,34 +284,31 @@ export default function MetroApp() {
 
   const handleSelectTrain = useCallback(
     (tripId: string) => {
-      setSelectedStationId(null);
-      setSelectedStcpVehicleId(null);
-      setSelectedStcpStopId(null);
+      clearAllSelections();
       setSelectedTrainId(tripId);
       const tr = activeTrains.find((t) => t.tripId === tripId);
       if (tr) triggerFlyTo(tr.lng, tr.lat, 14.2);
     },
-    [activeTrains, triggerFlyTo]
+    [activeTrains, clearAllSelections, triggerFlyTo]
   );
 
   const handleSelectStcpVehicle = useCallback(
     (vehicleId: string) => {
-      setSelectedStationId(null);
-      setSelectedTrainId(null);
-      setSelectedStcpStopId(null);
+      clearAllSelections();
       setSelectedStcpVehicleId(vehicleId);
       const v = activeStcpVehicles.find((b) => b.id === vehicleId);
       if (v) triggerFlyTo(v.lng, v.lat, 14.4);
     },
-    [activeStcpVehicles, triggerFlyTo]
+    [activeStcpVehicles, clearAllSelections, triggerFlyTo]
   );
 
-  const handleSelectStcpStop = useCallback((stopId: string) => {
-    setSelectedStationId(null);
-    setSelectedTrainId(null);
-    setSelectedStcpVehicleId(null);
-    setSelectedStcpStopId(stopId);
-  }, []);
+  const handleSelectStcpStop = useCallback(
+    (stopId: string) => {
+      clearAllSelections();
+      setSelectedStcpStopId(stopId);
+    },
+    [clearAllSelections]
+  );
 
   const handlePickStcpStop = useCallback(
     (stop: StcpStopWithLines) => {
@@ -284,17 +319,108 @@ export default function MetroApp() {
         stop.lines.forEach((l) => next.add(l));
         return next;
       });
-      triggerFlyTo(stop.lng, stop.lat, 14.4);
+      triggerFlyTo(stop.lng, stop.lat, 14.6);
     },
     [handleSelectStcpStop, triggerFlyTo]
   );
 
-  const handleClearSelection = useCallback(() => {
-    setSelectedStationId(null);
-    setSelectedTrainId(null);
-    setSelectedStcpVehicleId(null);
-    setSelectedStcpStopId(null);
-  }, []);
+  const handlePickStcpStopById = useCallback(
+    (stopId: string) => {
+      const st = stcpStopMap.get(stopId);
+      if (st) handlePickStcpStop(st);
+    },
+    [handlePickStcpStop]
+  );
+
+  // Geolocation: find nearest Metro station or STCP stop
+  const handleFindNearest = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      showGeoNotice("Geolocalização não disponível neste navegador.");
+      return;
+    }
+
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        const { latitude, longitude } = pos.coords;
+
+        if (mode === "metro") {
+          const ranked: NearbyCandidate[] = stations
+            .map((s) => ({
+              id: s.id,
+              name: s.name,
+              lines: s.lines,
+              distanceM: Math.round(
+                haversineMeters(longitude, latitude, s.lng, s.lat)
+              ),
+              lat: s.lat,
+              lng: s.lng,
+            }))
+            .sort((a, b) => a.distanceM - b.distanceM);
+
+          const closest = ranked[0];
+          const nearby = ranked.filter(
+            (r) =>
+              r.distanceM <= 150 || r.distanceM - closest.distanceM <= 150
+          );
+
+          if (nearby.length > 1) {
+            setNearbyCandidates(nearby.slice(0, 6));
+          } else if (closest) {
+            const st = stationMap.get(closest.id);
+            if (st) handlePickStation(st);
+          }
+        } else {
+          const ranked: NearbyCandidate[] = allStcpStops
+            .map((s) => ({
+              id: s.id,
+              name: s.name,
+              code: s.code,
+              lines: s.lines,
+              distanceM: Math.round(
+                haversineMeters(longitude, latitude, s.lng, s.lat)
+              ),
+              lat: s.lat,
+              lng: s.lng,
+            }))
+            .sort((a, b) => a.distanceM - b.distanceM);
+
+          const closest = ranked[0];
+          const nearby = ranked.filter(
+            (r) =>
+              r.distanceM <= 150 || r.distanceM - closest.distanceM <= 150
+          );
+
+          if (nearby.length > 1) {
+            setNearbyCandidates(nearby.slice(0, 8));
+          } else if (closest) {
+            handlePickStcpStopById(closest.id);
+          }
+        }
+      },
+      () => {
+        setLocating(false);
+        showGeoNotice(
+          "Não foi possível obter a localização. Verifica as permissões do browser."
+        );
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30_000 }
+    );
+  }, [mode, handlePickStation, handlePickStcpStopById, showGeoNotice]);
+
+  const handleSelectNearbyCandidate = useCallback(
+    (item: NearbyCandidate) => {
+      setNearbyCandidates([]);
+      if (mode === "metro") {
+        const st = stationMap.get(item.id);
+        if (st) handlePickStation(st);
+      } else {
+        handlePickStcpStopById(item.id);
+      }
+    },
+    [mode, handlePickStation, handlePickStcpStopById]
+  );
 
   const handleCenterPorto = useCallback(() => {
     triggerFlyTo(PORTO_CENTER.lng, PORTO_CENTER.lat, PORTO_CENTER.zoom);
@@ -352,8 +478,14 @@ export default function MetroApp() {
     [selectedStcpVehicleId, activeStcpVehicles]
   );
   const selectedStcpStop = useMemo(
-    () => (selectedStcpStopId ? stcpStopMap.get(selectedStcpStopId) ?? null : null),
+    () =>
+      selectedStcpStopId ? stcpStopMap.get(selectedStcpStopId) ?? null : null,
     [selectedStcpStopId]
+  );
+  const selectedStcpLine = useMemo(
+    () =>
+      selectedStcpLineId ? stcpLineMap.get(selectedStcpLineId) ?? null : null,
+    [selectedStcpLineId]
   );
   const stcpVehiclesAtStop = useMemo(() => {
     if (!selectedStcpStop) return [];
@@ -361,6 +493,10 @@ export default function MetroApp() {
       selectedStcpStop.lines.includes(v.lineId)
     );
   }, [selectedStcpStop, activeStcpVehicles]);
+  const stcpVehiclesOnLine = useMemo(() => {
+    if (!selectedStcpLine) return [];
+    return activeStcpVehicles.filter((v) => v.lineId === selectedStcpLine.id);
+  }, [selectedStcpLine, activeStcpVehicles]);
 
   const upcomingDepartures = useMemo(() => {
     if (!selectedStationId || simClockSec === null) return [];
@@ -368,7 +504,11 @@ export default function MetroApp() {
   }, [selectedStationId, simClockSec, visibleLines]);
 
   const isSheetOpen = Boolean(
-    selectedStation || selectedTrain || selectedStcpVehicle || selectedStcpStop
+    selectedStation ||
+      selectedTrain ||
+      selectedStcpVehicle ||
+      selectedStcpStop ||
+      selectedStcpLine
   );
 
   return (
@@ -390,7 +530,7 @@ export default function MetroApp() {
         onSelectTrain={handleSelectTrain}
         onSelectStcpVehicle={handleSelectStcpVehicle}
         onSelectStcpStop={handleSelectStcpStop}
-        onClearSelection={handleClearSelection}
+        onClearSelection={clearAllSelections}
         onTick={handleTick}
         onStcpTick={handleStcpTick}
       />
@@ -420,13 +560,16 @@ export default function MetroApp() {
         stcpVehicle={selectedStcpVehicle}
         stcpStop={selectedStcpStop}
         stcpVehiclesAtStop={stcpVehiclesAtStop}
-        onClose={handleClearSelection}
+        stcpLine={selectedStcpLine}
+        stcpVehiclesOnLine={stcpVehiclesOnLine}
+        onClose={clearAllSelections}
         onSelectTrain={handleSelectTrain}
         onSelectStation={(id) => {
           const st = stationMap.get(id);
           if (st) handlePickStation(st);
         }}
         onSelectStcpVehicle={handleSelectStcpVehicle}
+        onPickStcpStopById={handlePickStcpStopById}
         onCenterOn={handleCenterOn}
       />
 
@@ -435,9 +578,24 @@ export default function MetroApp() {
         stcpSource={effectiveStcpSource}
         simClockSec={simClockSec}
         is3D={is3D}
+        locating={locating}
+        onFindNearest={handleFindNearest}
         onToggle3D={handleToggle3D}
         onCenterPorto={handleCenterPorto}
         isSheetOpen={isSheetOpen}
+      />
+
+      {geoNotice && (
+        <div className="fixed bottom-20 left-1/2 z-40 -translate-x-1/2 rounded-full border border-amber-200 bg-white/95 px-4 py-2 text-xs font-semibold text-amber-800 shadow-lg backdrop-blur-md">
+          {geoNotice}
+        </div>
+      )}
+
+      <NearbyModal
+        mode={mode}
+        candidates={nearbyCandidates}
+        onSelect={handleSelectNearbyCandidate}
+        onClose={() => setNearbyCandidates([])}
       />
     </main>
   );

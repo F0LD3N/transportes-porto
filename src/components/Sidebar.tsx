@@ -27,7 +27,7 @@ interface SidebarProps {
   activeStcpCount: number;
   stcpLineCounts: Record<string, number>;
   visibleStcpLines: Set<string>;
-  onSelectStcpGroup: (groupId: StcpGroupId) => void;
+  onSelectStcpGroup: (groupId: StcpGroupId, forceActivate?: boolean) => void;
   onFocusStcpLine: (lineId: string) => void;
   onResetStcpLines: () => void;
   onPickStcpStop: (stop: StcpStopWithLines) => void;
@@ -53,8 +53,8 @@ export default function Sidebar({
   const [query, setQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [expandedGroups, setExpandedGroups] = useState<Set<StcpGroupId>>(
-    () => new Set<StcpGroupId>(["porto"])
+  const [expandedGroup, setExpandedGroup] = useState<StcpGroupId | null>(
+    "porto"
   );
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -63,13 +63,14 @@ export default function Sidebar({
     visibleStcpLines.size === DEFAULT_ACTIVE_STCP_LINES.length &&
     DEFAULT_ACTIVE_STCP_LINES.every((id) => visibleStcpLines.has(id));
 
-  const toggleExpandGroup = (groupId: StcpGroupId) => {
-    setExpandedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(groupId)) next.delete(groupId);
-      else next.add(groupId);
-      return next;
-    });
+  // Exclusive accordion: opening a group closes the previous one and shows all its lines
+  const handleToggleAccordion = (groupId: StcpGroupId) => {
+    if (expandedGroup === groupId) {
+      setExpandedGroup(null);
+      return;
+    }
+    setExpandedGroup(groupId);
+    onSelectStcpGroup(groupId, true);
   };
 
   const metroSearch = useMemo(() => {
@@ -112,8 +113,20 @@ export default function Sidebar({
         )
         .slice(0, 10),
       matchingStops: allStcpStops
-        .filter((s) => normalizeSearchText(s.name).includes(q))
-        .slice(0, 7),
+        .filter(
+          (s) =>
+            normalizeSearchText(s.code).includes(q) ||
+            normalizeSearchText(s.name).includes(q)
+        )
+        .sort((a, b) => {
+          const aExact = normalizeSearchText(a.code) === q ? 0 : 1;
+          const bExact = normalizeSearchText(b.code) === q ? 0 : 1;
+          if (aExact !== bExact) return aExact - bExact;
+          const aCode = normalizeSearchText(a.code).startsWith(q) ? 0 : 1;
+          const bCode = normalizeSearchText(b.code).startsWith(q) ? 0 : 1;
+          return aCode - bCode;
+        })
+        .slice(0, 8),
     };
   }, [query, mode]);
 
@@ -322,7 +335,7 @@ export default function Sidebar({
                 placeholder={
                   mode === "metro"
                     ? "Estação ou linha..."
-                    : "Linha STCP (ex: 205, 1M) ou paragem..."
+                    : "Linha (205), paragem ou código (TRD1)..."
                 }
                 aria-label={
                   mode === "metro"
@@ -474,9 +487,14 @@ export default function Sidebar({
                         }}
                         className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50"
                       >
-                        <span className="truncate text-xs font-semibold text-slate-900">
-                          {stop.name}
-                        </span>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate text-xs font-semibold text-slate-900">
+                            {stop.name}
+                          </span>
+                          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-slate-600 ring-1 ring-slate-200">
+                            {stop.code}
+                          </span>
+                        </div>
                         <div className="flex shrink-0 items-center gap-1">
                           {stop.lines.slice(0, 4).map((lid) => {
                             const line = stcpLines.find((l) => l.id === lid);
@@ -571,7 +589,7 @@ export default function Sidebar({
                   );
                 })
               : STCP_GROUPS.map((group) => {
-                  const isExpanded = expandedGroups.has(group.id);
+                  const isExpanded = expandedGroup === group.id;
                   const groupLines = stcpLines.filter(
                     (l) => l.groupId === group.id
                   );
@@ -591,7 +609,7 @@ export default function Sidebar({
                       <div className="flex items-center justify-between gap-1.5 px-2 py-2">
                         <button
                           type="button"
-                          onClick={() => toggleExpandGroup(group.id)}
+                          onClick={() => handleToggleAccordion(group.id)}
                           aria-expanded={isExpanded}
                           className="flex min-w-0 flex-1 items-center gap-2 text-left"
                         >

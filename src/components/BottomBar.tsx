@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, LocateFixed } from "lucide-react";
+import { Box, Loader2, LocateFixed, Navigation } from "lucide-react";
 import { formatClockShort } from "@/lib/metro-engine";
 import type { StcpDataSource, TransitMode } from "@/types/stcp";
 
@@ -9,6 +9,8 @@ interface BottomBarProps {
   stcpSource: StcpDataSource;
   simClockSec: number | null;
   is3D: boolean;
+  locating: boolean;
+  onFindNearest: () => void;
   onToggle3D: () => void;
   onCenterPorto: () => void;
   isSheetOpen: boolean;
@@ -19,6 +21,8 @@ export default function BottomBar({
   stcpSource,
   simClockSec,
   is3D,
+  locating,
+  onFindNearest,
   onToggle3D,
   onCenterPorto,
   isSheetOpen,
@@ -36,15 +40,41 @@ export default function BottomBar({
         bottom: "max(1rem, env(safe-area-inset-bottom))",
       }}
     >
-      <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-black/8 bg-white/92 p-1.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl sm:gap-3">
+      <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-black/8 bg-white/92 p-1.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl sm:gap-2.5">
+        <button
+          type="button"
+          onClick={onFindNearest}
+          disabled={locating}
+          title={
+            mode === "metro"
+              ? "Estação mais próxima"
+              : "Paragem mais próxima"
+          }
+          className="flex h-9 items-center gap-1.5 rounded-full bg-slate-900 px-3 text-xs font-semibold text-white shadow-sm transition-all hover:bg-slate-800 active:scale-95 disabled:opacity-70"
+        >
+          {locating ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
+          ) : (
+            <Navigation className="h-3.5 w-3.5 text-sky-400" />
+          )}
+          <span className="hidden whitespace-nowrap sm:inline">
+            {mode === "metro"
+              ? "Estação mais próxima"
+              : "Paragem mais próxima"}
+          </span>
+        </button>
+
         <button
           type="button"
           onClick={onCenterPorto}
           title="Centrar no Porto"
-          className="flex h-9 items-center gap-1.5 rounded-full bg-slate-900 px-3.5 text-xs font-semibold text-white shadow-sm transition-all hover:bg-slate-800 active:scale-95"
+          aria-label="Centrar no Porto"
+          className="flex h-9 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-xs font-semibold text-slate-800 ring-1 ring-slate-200 transition-all hover:bg-slate-200 active:scale-95"
         >
-          <LocateFixed className="h-3.5 w-3.5 text-sky-400" />
-          <span className="whitespace-nowrap">Centrar no Porto</span>
+          <LocateFixed className="h-3.5 w-3.5 text-sky-600" />
+          <span className="hidden whitespace-nowrap md:inline">
+            Centrar no Porto
+          </span>
         </button>
 
         <span className="px-1 font-mono text-sm font-bold tabular-nums text-slate-900">
@@ -52,7 +82,7 @@ export default function BottomBar({
         </span>
 
         {/* Data source status indicator */}
-        <div className="flex items-center gap-1.5 border-l border-slate-200 pl-2.5 text-[11px] font-medium text-slate-500">
+        <div className="hidden items-center gap-1.5 border-l border-slate-200 pl-2.5 text-[11px] font-medium text-slate-500 sm:flex">
           <span
             className={`h-2 w-2 shrink-0 rounded-full ${
               mode === "metro"

@@ -160,10 +160,10 @@ function readCsvFile(filename) {
 }
 
 function roundCoord(n) {
-  return Math.round(n * 1e5) / 1e5;
+  return Math.round(n * 1e6) / 1e6;
 }
 
-function decimateShape(coords, maxPts = 260) {
+function decimateShape(coords, maxPts = 400) {
   if (coords.length <= maxPts) return coords;
   const step = (coords.length - 1) / (maxPts - 1);
   const out = [];
@@ -194,6 +194,7 @@ function main() {
   const shapesPath = path.join(GTFS_DIR, "shapes.txt");
   const shapesRaw = fs.existsSync(shapesPath) ? readCsvFile("shapes.txt") : [];
 
+  // Map stops including exact street stop_code, stop_name, stop_lat, stop_lon
   const stopMap = new Map();
   for (const s of stopsRaw) {
     const lat = Number(s.stop_lat);
@@ -201,20 +202,27 @@ function main() {
     if (!s.stop_id || Number.isNaN(lat) || Number.isNaN(lng)) continue;
     stopMap.set(s.stop_id, {
       id: `stcp_${s.stop_id}`,
+      code: (s.stop_code || s.stop_id).trim().toUpperCase(),
       name: s.stop_name || s.stop_id,
       lat: roundCoord(lat),
       lng: roundCoord(lng),
     });
   }
 
+  // Map routes keeping exact route_short_name and route_long_name
   const routeIdToLine = new Map();
+  const lineLongNames = new Map();
   for (const r of routesRaw) {
     const shortName = (r.route_short_name || "").trim().toUpperCase();
     const cls = classifyGroup(shortName);
     if (!cls) continue;
     routeIdToLine.set(r.route_id, { id: shortName, ...cls });
+    if (r.route_long_name) {
+      lineLongNames.set(shortName, r.route_long_name.trim());
+    }
   }
 
+  // Parse street-by-street shapes.txt
   const shapePts = new Map();
   for (const sp of shapesRaw) {
     if (!sp.shape_id) continue;
@@ -234,7 +242,7 @@ function main() {
     );
   }
 
-  // Track representative trip per line (prefer direction 0 with most stops)
+  // Track representative trip per (lineId, direction_id)
   const tripMeta = new Map();
   for (const t of tripsRaw) {
     const info = routeIdToLine.get(t.route_id);
@@ -255,17 +263,14 @@ function main() {
     stopsByTrip.get(st.trip_id).push({ seq, stopId: st.stop_id });
   }
 
-  const bestTripByLine = new Map();
+  const bestTripByLineDir = new Map();
   for (const [tripId, entries] of stopsByTrip.entries()) {
     if (entries.length < 2) continue;
     const meta = tripMeta.get(tripId);
-    const prev = bestTripByLine.get(meta.lineId);
-    if (
-      !prev ||
-      (meta.direction === 0 && prev.direction === 1) ||
-      (meta.direction === prev.direction && entries.length > prev.entries.length)
-    ) {
-      bestTripByLine.set(meta.lineId, {
+    const key = `${meta.lineId}|${meta.direction}`;
+    const prev = bestTripByLineDir.get(key);
+    if (!prev || entries.length > prev.entries.length) {
+      bestTripByLineDir.set(key, {
         direction: meta.direction,
         shapeId: meta.shapeId,
         entries,
@@ -273,40 +278,60 @@ function main() {
     }
   }
 
+  const buildOrderedStops = (trip) => {
+    trip.entries.sort((a, b) => a.seq - b.seq);
+    return trip.entries.map((e) => stopMap.get(e.stopId)).filter(Boolean);
+  };
+
   const groupOrder = Object.keys(GROUPS);
   const outputLines = [];
   for (const groupId of groupOrder) {
     const meta = GROUPS[groupId];
     for (const lineId of meta.lines) {
-      const best = bestTripByLine.get(lineId);
-      if (!best) continue;
-      best.entries.sort((a, b) => a.seq - b.seq);
-      const stops = best.entries
-        .map((e) => stopMap.get(e.stopId))
-        .filter(Boolean);
+      const outTrip =
+        bestTripByLineDir.get(`${lineId}|0`) ||
+        bestTripByLineDir.get(`${lineId}|1`);
+      if (!outTrip) continue;
+
+      const stops = buildOrderedStops(outTrip);
       if (stops.length < 2) continue;
 
+      const inTrip = bestTripByLineDir.get(`${lineId}|1`);
+      const stopsInbound =
+        inTrip && outTrip.direction === 0 ? buildOrderedStops(inTrip) : undefined;
+
       const shape =
-        (best.shapeId && shapeMap.get(best.shapeId)) ||
+        (outTrip.shapeId && shapeMap.get(outTrip.shapeId)) ||
         stops.map((s) => [s.lng, s.lat]);
 
-      outputLines.push({
+      const longName =
+        lineLongNames.get(lineId) ||
+        `${stops[0].name} – ${stops[stops.length - 1].name}`;
+
+      const entry = {
         id: lineId,
         groupId,
-        name: `${stops[0].name} – ${stops[stops.length - 1].name}`,
+        name: longName,
         color: meta.color,
         textColor: meta.textColor,
         terminals: [stops[0].name, stops[stops.length - 1].name],
         headwayMin: meta.headwayMin,
         stops,
         shape,
-      });
+      };
+      if (stopsInbound && stopsInbound.length >= 2) {
+        entry.stopsInbound = stopsInbound;
+      }
+
+      outputLines.push(entry);
     }
   }
 
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
   fs.writeFileSync(OUT_FILE, JSON.stringify(outputLines, null, 2) + "\n", "utf8");
-  console.log(`✅ STCP GTFS convertido com sucesso! ${outputLines.length} linhas gravadas em ${OUT_FILE}`);
+  console.log(
+    `✅ STCP GTFS convertido com sucesso! ${outputLines.length} linhas (com stop_code, sentidos e shapes) gravadas em ${OUT_FILE}`
+  );
 }
 
 main();

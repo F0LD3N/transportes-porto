@@ -24,7 +24,7 @@ function toDeg(r: number): number {
   return (r * 180) / Math.PI;
 }
 
-function haversineMeters(
+export function haversineMeters(
   lng1: number,
   lat1: number,
   lng2: number,
@@ -36,6 +36,18 @@ function haversineMeters(
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
   return 2 * EARTH_RADIUS_M * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function getLineStopsForDirection(
+  line: StcpLine,
+  direction: 0 | 1
+): StcpLine["stops"] {
+  if (direction === 1) {
+    return line.stopsInbound && line.stopsInbound.length > 0
+      ? line.stopsInbound
+      : [...line.stops].reverse();
+  }
+  return line.stops;
 }
 
 function computeBearing(
@@ -89,7 +101,7 @@ function precomputeDirection(
   line: StcpLine,
   direction: 0 | 1
 ): PrecomputedStcpDirection {
-  const stops = direction === 0 ? line.stops : [...line.stops].reverse();
+  const stops = getLineStopsForDirection(line, direction);
   const shape = direction === 0 ? line.shape : [...line.shape].reverse();
 
   const matchIndices: number[] = [];
