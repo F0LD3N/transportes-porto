@@ -7,6 +7,7 @@ import Image from "next/image";
 import {
   getLocalDaySeconds,
   getUpcomingDepartures,
+  lineMap,
   PORTO_CENTER,
   stationMap,
   stations,
@@ -22,6 +23,7 @@ import Sidebar, { type FavoriteEntry } from "@/components/Sidebar";
 import BottomBar from "@/components/BottomBar";
 import DetailPanel from "@/components/DetailPanel";
 import NearbyModal, { type NearbyCandidate } from "@/components/NearbyModal";
+import ServiceAlertBanner from "@/components/ServiceAlertBanner";
 import {
   ALL_LINE_IDS,
   type ActiveTrain,
@@ -73,6 +75,9 @@ export default function MetroApp() {
     []
   );
   const [stcpFetchedAtMs, setStcpFetchedAtMs] = useState<number>(0);
+  const [stcpLastLiveMs, setStcpLastLiveMs] = useState<number>(0);
+  const [stcpApiFailed, setStcpApiFailed] = useState<boolean>(false);
+  const [metroLastTickMs, setMetroLastTickMs] = useState<number>(0);
   const [stcpApiSource, setStcpApiSource] =
     useState<StcpDataSource>("schedule_sim");
   const [effectiveStcpSource, setEffectiveStcpSource] =
@@ -107,10 +112,27 @@ export default function MetroApp() {
   );
   const [flyToRequest, setFlyToRequest] = useState<FlyToRequest | null>(null);
   const flyNonceRef = useRef(0);
+  const urlHydratedRef = useRef(false);
+
+  const triggerFlyTo = useCallback(
+    (lng: number, lat: number, zoom?: number, offsetForSheet = false) => {
+      flyNonceRef.current += 1;
+      setFlyToRequest({
+        lng,
+        lat,
+        zoom,
+        offsetForSheet,
+        nonce: flyNonceRef.current,
+      });
+    },
+    []
+  );
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
+      const nowMs = Date.now();
       setSimClockSec(getLocalDaySeconds());
+      setMetroLastTickMs(nowMs);
       try {
         const raw = localStorage.getItem("transportes_porto_favorites_v1");
         if (raw) {
@@ -120,9 +142,83 @@ export default function MetroApp() {
       } catch {
         // Ignore storage errors
       }
+
+      // Hydrate selection from URL query params (Metro & STCP)
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const modeParam = params.get("mode")?.toLowerCase();
+        const lineParam = params.get("line")?.trim();
+        const stationParam = params.get("station")?.trim();
+        const stopParam = params.get("stop")?.trim();
+
+        if (modeParam === "stcp" || stopParam) {
+          setMode("stcp");
+          if (stopParam) {
+            const upper = stopParam.toUpperCase();
+            const found = allStcpStops.find(
+              (s) => s.code.toUpperCase() === upper || s.id === stopParam
+            );
+            if (found) {
+              setSelectedStcpStopId(found.id);
+              setVisibleStcpLines((prev) => {
+                if (found.lines.some((l) => prev.has(l))) return prev;
+                const next = new Set(prev);
+                found.lines.forEach((l) => next.add(l));
+                return next;
+              });
+              triggerFlyTo(found.lng, found.lat, 14.6, true);
+            }
+          } else if (lineParam) {
+            const line = stcpLineMap.get(lineParam.toUpperCase());
+            if (line) {
+              setSelectedStcpLineId(line.id);
+              setVisibleStcpLines(new Set([line.id]));
+              if (line.stops.length > 0) {
+                const mid = line.stops[Math.floor(line.stops.length / 2)];
+                triggerFlyTo(mid.lng, mid.lat, 12.9, true);
+              }
+            }
+          }
+        } else if (modeParam === "metro" || stationParam || lineParam) {
+          setMode("metro");
+          if (stationParam) {
+            const lower = stationParam.toLowerCase();
+            const st =
+              stationMap.get(stationParam) ??
+              stations.find(
+                (s) =>
+                  s.id.toLowerCase() === lower ||
+                  s.name.toLowerCase() === lower
+              );
+            if (st) {
+              setSelectedStationId(st.id);
+              setVisibleLines((prev) => {
+                if (st.lines.some((l) => prev.has(l))) return prev;
+                const next = new Set(prev);
+                st.lines.forEach((l) => next.add(l));
+                return next;
+              });
+              triggerFlyTo(st.lng, st.lat, 14.3, true);
+            }
+          } else if (lineParam) {
+            const upper = lineParam.toUpperCase() as LineId;
+            if (ALL_LINE_IDS.includes(upper)) {
+              setVisibleLines(new Set([upper]));
+              const line = lineMap.get(upper);
+              if (line && line.shape.length > 0) {
+                const mid = line.shape[Math.floor(line.shape.length / 2)];
+                triggerFlyTo(mid[0], mid[1], 12.6, false);
+              }
+            }
+          }
+        }
+      } catch {
+        // Ignore URL parsing errors
+      }
+      urlHydratedRef.current = true;
     });
     return () => cancelAnimationFrame(id);
-  }, []);
+  }, [triggerFlyTo]);
 
   const favoriteIds = useMemo(
     () => new Set(favorites.filter((f) => f.mode === mode).map((f) => f.id)),
@@ -150,7 +246,7 @@ export default function MetroApp() {
     [mode]
   );
 
-  // Poll /api/stcp/vehicles every 20s while in STCP mode
+  // Poll /api/stcp/vehicles every 10s while in STCP mode
   useEffect(() => {
     if (mode !== "stcp") return;
     let cancelled = false;
@@ -158,19 +254,35 @@ export default function MetroApp() {
     const fetchStcp = async () => {
       try {
         const res = await fetch("/api/stcp/vehicles", { cache: "no-store" });
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!cancelled) {
+            setStcpApiFailed(true);
+            setStcpApiSource("schedule_sim");
+            setLiveStcpVehicles([]);
+          }
+          return;
+        }
         const data = (await res.json()) as StcpVehiclesApiResponse;
         if (cancelled) return;
-        if (data.source === "live_gps" && Array.isArray(data.vehicles)) {
+        if (
+          data.source === "live_gps" &&
+          Array.isArray(data.vehicles) &&
+          data.vehicles.length > 0
+        ) {
+          const nowMs = Date.now();
           setStcpApiSource("live_gps");
-          setStcpFetchedAtMs(Date.now());
+          setStcpFetchedAtMs(nowMs);
+          setStcpLastLiveMs(nowMs);
+          setStcpApiFailed(false);
           setLiveStcpVehicles(data.vehicles);
         } else {
+          setStcpApiFailed(true);
           setStcpApiSource("schedule_sim");
           setLiveStcpVehicles([]);
         }
       } catch {
         if (!cancelled) {
+          setStcpApiFailed(true);
           setStcpApiSource("schedule_sim");
           setLiveStcpVehicles([]);
         }
@@ -192,14 +304,6 @@ export default function MetroApp() {
     }, 4000);
   }, []);
 
-  const triggerFlyTo = useCallback(
-    (lng: number, lat: number, zoom: number) => {
-      flyNonceRef.current += 1;
-      setFlyToRequest({ lng, lat, zoom, nonce: flyNonceRef.current });
-    },
-    []
-  );
-
   const clearAllSelections = useCallback(() => {
     setSelectedStationId(null);
     setSelectedTrainId(null);
@@ -211,6 +315,7 @@ export default function MetroApp() {
   const handleTick = useCallback((simSec: number, trains: ActiveTrain[]) => {
     setSimClockSec(simSec);
     setActiveTrains(trains);
+    setMetroLastTickMs(Date.now());
   }, []);
 
   const handleStcpTick = useCallback(
@@ -282,7 +387,7 @@ export default function MetroApp() {
       const line = stcpLineMap.get(lineId);
       if (line && line.stops.length > 0) {
         const mid = line.stops[Math.floor(line.stops.length / 2)];
-        triggerFlyTo(mid.lng, mid.lat, 12.9);
+        triggerFlyTo(mid.lng, mid.lat, 12.9, true);
       }
     },
     [triggerFlyTo]
@@ -293,27 +398,33 @@ export default function MetroApp() {
     setVisibleStcpLines(new Set(DEFAULT_ACTIVE_STCP_LINES));
   }, []);
 
-  const handleSelectStation = useCallback((stationId: string) => {
-    const st = stationMap.get(stationId);
-    setSelectedTrainId(null);
-    setSelectedStcpVehicleId(null);
-    setSelectedStcpStopId(null);
-    setSelectedStcpLineId(null);
-    setSelectedStationId(stationId);
-    if (st) {
-      setVisibleLines((prev) => {
-        if (st.lines.some((l) => prev.has(l))) return prev;
-        const next = new Set(prev);
-        st.lines.forEach((l) => next.add(l));
-        return next;
-      });
-    }
-  }, []);
+  const handleSelectStation = useCallback(
+    (stationId: string) => {
+      const st = stationMap.get(stationId);
+      setSelectedTrainId(null);
+      setSelectedStcpVehicleId(null);
+      setSelectedStcpStopId(null);
+      setSelectedStcpLineId(null);
+      setSelectedStationId(stationId);
+      if (st) {
+        setVisibleLines((prev) => {
+          if (st.lines.some((l) => prev.has(l))) return prev;
+          const next = new Set(prev);
+          st.lines.forEach((l) => next.add(l));
+          return next;
+        });
+        if (typeof window !== "undefined" && window.innerWidth < 768) {
+          triggerFlyTo(st.lng, st.lat, undefined, true);
+        }
+      }
+    },
+    [triggerFlyTo]
+  );
 
   const handlePickStation = useCallback(
     (station: Station) => {
       handleSelectStation(station.id);
-      triggerFlyTo(station.lng, station.lat, 14.3);
+      triggerFlyTo(station.lng, station.lat, 14.3, true);
     },
     [handleSelectStation, triggerFlyTo]
   );
@@ -323,7 +434,7 @@ export default function MetroApp() {
       clearAllSelections();
       setSelectedTrainId(tripId);
       const tr = activeTrains.find((t) => t.tripId === tripId);
-      if (tr) triggerFlyTo(tr.lng, tr.lat, 14.2);
+      if (tr) triggerFlyTo(tr.lng, tr.lat, 14.2, true);
     },
     [activeTrains, clearAllSelections, triggerFlyTo]
   );
@@ -333,7 +444,7 @@ export default function MetroApp() {
       clearAllSelections();
       setSelectedStcpVehicleId(vehicleId);
       const v = activeStcpVehicles.find((b) => b.id === vehicleId);
-      if (v) triggerFlyTo(v.lng, v.lat, 14.4);
+      if (v) triggerFlyTo(v.lng, v.lat, 14.4, true);
     },
     [activeStcpVehicles, clearAllSelections, triggerFlyTo]
   );
@@ -342,8 +453,12 @@ export default function MetroApp() {
     (stopId: string) => {
       clearAllSelections();
       setSelectedStcpStopId(stopId);
+      const stop = stcpStopMap.get(stopId);
+      if (stop && typeof window !== "undefined" && window.innerWidth < 768) {
+        triggerFlyTo(stop.lng, stop.lat, undefined, true);
+      }
     },
-    [clearAllSelections]
+    [clearAllSelections, triggerFlyTo]
   );
 
   const handlePickStcpStop = useCallback(
@@ -355,7 +470,7 @@ export default function MetroApp() {
         stop.lines.forEach((l) => next.add(l));
         return next;
       });
-      triggerFlyTo(stop.lng, stop.lat, 14.6);
+      triggerFlyTo(stop.lng, stop.lat, 14.6, true);
     },
     [handleSelectStcpStop, triggerFlyTo]
   );
@@ -471,12 +586,12 @@ export default function MetroApp() {
   );
 
   const handleCenterPorto = useCallback(() => {
-    triggerFlyTo(PORTO_CENTER.lng, PORTO_CENTER.lat, PORTO_CENTER.zoom);
+    triggerFlyTo(PORTO_CENTER.lng, PORTO_CENTER.lat, PORTO_CENTER.zoom, false);
   }, [triggerFlyTo]);
 
   const handleCenterOn = useCallback(
     (lng: number, lat: number, zoom = 14.3) => {
-      triggerFlyTo(lng, lat, zoom);
+      triggerFlyTo(lng, lat, zoom, true);
     },
     [triggerFlyTo]
   );
@@ -559,8 +674,55 @@ export default function MetroApp() {
       selectedStcpLine
   );
 
+  // Sync active mode / selection to URL query params without polluting history
+  useEffect(() => {
+    if (!urlHydratedRef.current || typeof window === "undefined") return;
+    const params = new URLSearchParams();
+    if (mode === "metro") {
+      if (selectedStationId) {
+        params.set("mode", "metro");
+        params.set("station", selectedStationId);
+      } else if (selectedTrain) {
+        params.set("mode", "metro");
+        params.set("line", selectedTrain.lineId);
+      } else if (visibleLines.size === 1) {
+        params.set("mode", "metro");
+        params.set("line", [...visibleLines][0]);
+      }
+    } else {
+      params.set("mode", "stcp");
+      if (selectedStcpStop) {
+        params.set("stop", selectedStcpStop.code);
+      } else if (selectedStcpLine) {
+        params.set("line", selectedStcpLine.id);
+      } else if (selectedStcpVehicle) {
+        params.set("line", selectedStcpVehicle.lineId);
+      } else if (visibleStcpLines.size === 1) {
+        params.set("line", [...visibleStcpLines][0]);
+      }
+    }
+    const qs = params.toString();
+    const nextUrl = qs
+      ? `${window.location.pathname}?${qs}`
+      : window.location.pathname;
+    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [
+    mode,
+    selectedStationId,
+    selectedTrain,
+    visibleLines,
+    selectedStcpStop,
+    selectedStcpLine,
+    selectedStcpVehicle,
+    visibleStcpLines,
+  ]);
+
   return (
     <main className="relative h-[100dvh] w-screen overflow-hidden bg-[#eef2f6] text-slate-900 select-none">
+      <ServiceAlertBanner mode={mode} />
+
       <MetroMap
         mode={mode}
         visibleLines={visibleLines}
@@ -628,6 +790,9 @@ export default function MetroApp() {
       <BottomBar
         mode={mode}
         stcpSource={effectiveStcpSource}
+        stcpLastLiveMs={stcpLastLiveMs}
+        stcpApiFailed={stcpApiFailed}
+        metroLastTickMs={metroLastTickMs}
         simClockSec={simClockSec}
         is3D={is3D}
         locating={locating}

@@ -65,6 +65,7 @@ export interface UpcomingDeparture {
 export interface FlyToRequest {
   lng: number;
   lat: number;
-  zoom: number;
+  zoom?: number;
+  offsetForSheet?: boolean;
   nonce: number;
 }

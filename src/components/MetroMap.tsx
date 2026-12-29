@@ -1751,15 +1751,22 @@ export default function MetroMap({
     }
   }, [selectedStcpStopId]);
 
-  // Handle flyTo requests
+  // Handle flyTo requests (apply bottom-sheet padding on mobile when selecting points)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !flyToRequest) return;
+    const isMobile =
+      typeof window !== "undefined" && window.innerWidth < 768;
+    const padding =
+      isMobile && flyToRequest.offsetForSheet
+        ? { bottom: 260, top: 80, left: 20, right: 20 }
+        : { bottom: 0, top: 0, left: 0, right: 0 };
     map.flyTo({
       center: [flyToRequest.lng, flyToRequest.lat],
-      zoom: flyToRequest.zoom,
+      zoom: flyToRequest.zoom ?? Math.max(map.getZoom(), 14.2),
       pitch: is3D ? 56 : 0,
       bearing: is3D ? -15 : 0,
+      padding,
       speed: 1.35,
       curve: 1.25,
       essential: true,

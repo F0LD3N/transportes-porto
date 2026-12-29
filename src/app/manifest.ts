@@ -8,9 +8,21 @@ export default function manifest(): MetadataRoute.Manifest {
       "Metro do Porto & STCP em tempo real — mapa interativo 3D da Área Metropolitana do Porto.",
     start_url: "/",
     display: "standalone",
-    background_color: "#eef2f6",
-    theme_color: "#f8fafc",
+    background_color: "#f8fafc",
+    theme_color: "#0072CE",
     icons: [
+      {
+        src: "/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
       {
         src: "/icon.svg",
         sizes: "any",

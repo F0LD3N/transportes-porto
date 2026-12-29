@@ -4,8 +4,10 @@ import { useRef, useState } from "react";
 import {
   ArrowRight,
   Bus,
+  Check,
   Clock,
   Crosshair,
+  Link2,
   MapPin,
   Star,
   TrainFront,
@@ -58,9 +60,81 @@ export default function DetailPanel({
   onCenterOn,
 }: DetailPanelProps) {
   const dragStartY = useRef<number | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [lineDirection, setLineDirection] = useState<0 | 1>(0);
+  const [copiedQuery, setCopiedQuery] = useState<string | null>(null);
 
   if (!station && !train && !stcpVehicle && !stcpStop && !stcpLine) return null;
+
+  const handleCopyLink = (query: string) => {
+    if (typeof window === "undefined") return;
+    const url = `${window.location.origin}${window.location.pathname}${query}`;
+    const finish = () => {
+      setCopiedQuery(query);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        setCopiedQuery((cur) => (cur === query ? null : cur));
+      }, 2000);
+    };
+
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(url)
+        .then(finish)
+        .catch(() => {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = url;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            finish();
+          } catch {
+            // Ignore clipboard failure
+          }
+        });
+    } else {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        finish();
+      } catch {
+        // Ignore clipboard failure
+      }
+    }
+  };
+
+  const renderCopyButton = (query: string) => {
+    const isCopied = copiedQuery === query;
+    return (
+      <button
+        type="button"
+        onClick={() => handleCopyLink(query)}
+        aria-label={isCopied ? "Link copiado" : "Copiar link"}
+        title={isCopied ? "Link copiado!" : "Copiar link"}
+        className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+          isCopied
+            ? "bg-emerald-50 text-emerald-600"
+            : "text-slate-500 hover:bg-slate-100 hover:text-sky-600"
+        }`}
+      >
+        {isCopied ? (
+          <Check className="h-4 w-4" />
+        ) : (
+          <Link2 className="h-4 w-4" />
+        )}
+      </button>
+    );
+  };
 
   const handleTouchStart = (e: React.TouchEvent) => {
     dragStartY.current = e.touches[0].clientY;
@@ -144,6 +218,7 @@ export default function DetailPanel({
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
+              {renderCopyButton(`?mode=metro&station=${encodeURIComponent(station.id)}`)}
               <button
                 type="button"
                 onClick={() => onToggleFavorite(station.id, station.name)}
@@ -288,6 +363,7 @@ export default function DetailPanel({
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
+                  {renderCopyButton(`?mode=metro&line=${encodeURIComponent(train.lineId)}`)}
                   <button
                     type="button"
                     onClick={() => onCenterOn(train.lng, train.lat, 14.8)}
@@ -412,6 +488,7 @@ export default function DetailPanel({
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
+                  {renderCopyButton(`?mode=stcp&line=${encodeURIComponent(stcpVehicle.lineId)}`)}
                   <button
                     type="button"
                     onClick={() =>
@@ -518,6 +595,7 @@ export default function DetailPanel({
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
+              {renderCopyButton(`?mode=stcp&stop=${encodeURIComponent(stcpStop.code)}`)}
               <button
                 type="button"
                 onClick={() =>
@@ -668,14 +746,17 @@ export default function DetailPanel({
                     </h2>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Fechar painel"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  {renderCopyButton(`?mode=stcp&line=${encodeURIComponent(stcpLine.id)}`)}
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Fechar painel"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
               {/* Direction toggle */}

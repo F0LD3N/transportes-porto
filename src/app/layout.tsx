@@ -22,6 +22,15 @@ export const metadata: Metadata = {
     locale: "pt_PT",
     type: "website",
   },
+  appleWebApp: {
+    capable: true,
+    title: "Transportes Porto",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon-192.png",
+  },
 };
 
 export const viewport: Viewport = {
@@ -29,7 +38,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
-  themeColor: "#f8fafc",
+  themeColor: "#0072CE",
 };
 
 export default function RootLayout({

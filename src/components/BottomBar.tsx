@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Box, Loader2, LocateFixed, Navigation } from "lucide-react";
 import { formatClockShort } from "@/lib/metro-engine";
 import type { StcpDataSource, TransitMode } from "@/types/stcp";
@@ -7,6 +8,9 @@ import type { StcpDataSource, TransitMode } from "@/types/stcp";
 interface BottomBarProps {
   mode: TransitMode;
   stcpSource: StcpDataSource;
+  stcpLastLiveMs: number;
+  stcpApiFailed: boolean;
+  metroLastTickMs: number;
   simClockSec: number | null;
   is3D: boolean;
   locating: boolean;
@@ -19,6 +23,9 @@ interface BottomBarProps {
 export default function BottomBar({
   mode,
   stcpSource,
+  stcpLastLiveMs,
+  stcpApiFailed,
+  metroLastTickMs,
   simClockSec,
   is3D,
   locating,
@@ -27,7 +34,48 @@ export default function BottomBar({
   onCenterPorto,
   isSheetOpen,
 }: BottomBarProps) {
-  const isStcpLive = mode === "stcp" && stcpSource === "live_gps";
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setNowMs(Date.now()));
+    const interval = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(interval);
+    };
+  }, []);
+
+  const stcpAgeSec =
+    nowMs !== null && stcpLastLiveMs > 0
+      ? Math.max(0, Math.floor((nowMs - stcpLastLiveMs) / 1000))
+      : null;
+
+  const metroAgeSec =
+    nowMs !== null && metroLastTickMs > 0
+      ? Math.max(0, Math.floor((nowMs - metroLastTickMs) / 1000))
+      : null;
+
+  const isStcpStale =
+    mode === "stcp" &&
+    stcpLastLiveMs > 0 &&
+    ((stcpAgeSec !== null && stcpAgeSec > 45) || stcpApiFailed);
+
+  const isStcpLiveFresh =
+    mode === "stcp" &&
+    stcpSource === "live_gps" &&
+    stcpLastLiveMs > 0 &&
+    !isStcpStale;
+
+  const dotClass =
+    mode === "metro"
+      ? "animate-pulse bg-emerald-500"
+      : isStcpStale
+        ? "bg-amber-500"
+        : isStcpLiveFresh
+          ? "animate-pulse bg-emerald-500"
+          : "bg-sky-500";
+
+  const statusTextClass = isStcpStale ? "text-amber-700" : "text-slate-500";
 
   return (
     <div
@@ -46,9 +94,7 @@ export default function BottomBar({
           onClick={onFindNearest}
           disabled={locating}
           title={
-            mode === "metro"
-              ? "Estação mais próxima"
-              : "Paragem mais próxima"
+            mode === "metro" ? "Estação mais próxima" : "Paragem mais próxima"
           }
           className="flex h-9 items-center gap-1.5 rounded-full bg-slate-900 px-3 text-xs font-semibold text-white shadow-sm transition-all hover:bg-slate-800 active:scale-95 disabled:opacity-70"
         >
@@ -58,9 +104,7 @@ export default function BottomBar({
             <Navigation className="h-3.5 w-3.5 text-sky-400" />
           )}
           <span className="hidden whitespace-nowrap sm:inline">
-            {mode === "metro"
-              ? "Estação mais próxima"
-              : "Paragem mais próxima"}
+            {mode === "metro" ? "Estação mais próxima" : "Paragem mais próxima"}
           </span>
         </button>
 
@@ -81,27 +125,43 @@ export default function BottomBar({
           {simClockSec !== null ? formatClockShort(simClockSec) : "--:--"}
         </span>
 
-        {/* Data source status indicator */}
-        <div className="hidden items-center gap-1.5 border-l border-slate-200 pl-2.5 text-[11px] font-medium text-slate-500 sm:flex">
-          <span
-            className={`h-2 w-2 shrink-0 rounded-full ${
-              mode === "metro"
-                ? "bg-emerald-500"
-                : isStcpLive
-                  ? "animate-pulse bg-emerald-500"
-                  : "bg-sky-500"
-            }`}
-          />
-          <span className="whitespace-nowrap">
+        {/* Data source & freshness status indicator */}
+        <div
+          className={`hidden items-center gap-1.5 border-l border-slate-200 pl-2.5 text-[11px] font-medium sm:flex ${statusTextClass}`}
+        >
+          <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} />
+          <span className="whitespace-nowrap tabular-nums">
             {mode === "metro" ? (
               <>
                 <span className="hidden xl:inline">
-                  Transportes do Porto · Metro em tempo real
+                  {metroAgeSec !== null
+                    ? `Metro · Em tempo real · Atualizado há ${metroAgeSec}s`
+                    : "Metro · Em tempo real"}
                 </span>
-                <span className="xl:hidden">Tempo real</span>
+                <span className="xl:hidden">
+                  {metroAgeSec !== null
+                    ? `Atualizado há ${metroAgeSec}s`
+                    : "Tempo real"}
+                </span>
               </>
-            ) : isStcpLive ? (
-              "Ao vivo (GPS) · STCP"
+            ) : isStcpStale ? (
+              <>
+                <span className="hidden lg:inline">
+                  {`Sem atualização há ${stcpAgeSec ?? 0}s — a usar estimativa`}
+                </span>
+                <span className="lg:hidden">
+                  {`Sem sinal há ${stcpAgeSec ?? 0}s`}
+                </span>
+              </>
+            ) : isStcpLiveFresh ? (
+              <>
+                <span className="hidden lg:inline">
+                  {`Ao vivo (GPS) · Atualizado há ${stcpAgeSec ?? 0}s`}
+                </span>
+                <span className="lg:hidden">
+                  {`GPS · há ${stcpAgeSec ?? 0}s`}
+                </span>
+              </>
             ) : (
               "Simulação por horário · STCP"
             )}
