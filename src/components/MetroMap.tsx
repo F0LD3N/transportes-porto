@@ -52,6 +52,7 @@ interface MetroMapProps {
   visibleLines: Set<LineId>;
   visibleStcpLines: Set<string>;
   liveStcpVehicles: RawLiveStcpVehicle[];
+  stcpFetchedAtMs: number;
   stcpSource: StcpDataSource;
   selectedStationId: string | null;
   selectedTrainId: string | null;
@@ -324,6 +325,7 @@ export default function MetroMap({
   visibleLines,
   visibleStcpLines,
   liveStcpVehicles,
+  stcpFetchedAtMs,
   stcpSource,
   selectedStationId,
   selectedTrainId,
@@ -348,6 +350,7 @@ export default function MetroMap({
   const visibleLinesRef = useRef(visibleLines);
   const visibleStcpLinesRef = useRef(visibleStcpLines);
   const liveStcpVehiclesRef = useRef(liveStcpVehicles);
+  const stcpFetchedAtMsRef = useRef(stcpFetchedAtMs);
   const stcpSourceRef = useRef(stcpSource);
   const selectedStationRef = useRef(selectedStationId);
   const selectedTrainRef = useRef(selectedTrainId);
@@ -384,6 +387,9 @@ export default function MetroMap({
   useEffect(() => {
     liveStcpVehiclesRef.current = liveStcpVehicles;
   }, [liveStcpVehicles]);
+  useEffect(() => {
+    stcpFetchedAtMsRef.current = stcpFetchedAtMs;
+  }, [stcpFetchedAtMs]);
   useEffect(() => {
     stcpSourceRef.current = stcpSource;
   }, [stcpSource]);
@@ -429,10 +435,14 @@ export default function MetroMap({
       stcpSourceRef.current === "live_gps" &&
       liveStcpVehiclesRef.current.length > 0
     ) {
+      const elapsedSec =
+        stcpFetchedAtMsRef.current > 0
+          ? Math.max(0, (nowWallMs - stcpFetchedAtMsRef.current) / 1000)
+          : 0;
       const mapped = mapLiveStcpVehicles(
         liveStcpVehiclesRef.current,
         visibleStcpLinesRef.current,
-        nowWallMs
+        elapsedSec
       );
       if (mapped.length > 0) {
         return { vehicles: mapped, effectiveSource: "live_gps" };
@@ -1645,10 +1655,14 @@ export default function MetroMap({
     const { vehicles, effectiveSource } =
       stcpSource === "live_gps" && liveStcpVehicles.length > 0
         ? (() => {
+            const elapsedSec =
+              stcpFetchedAtMs > 0
+                ? Math.max(0, (Date.now() - stcpFetchedAtMs) / 1000)
+                : 0;
             const mapped = mapLiveStcpVehicles(
               liveStcpVehicles,
               visibleStcpLines,
-              Date.now()
+              elapsedSec
             );
             return mapped.length > 0
               ? { vehicles: mapped, effectiveSource: "live_gps" as StcpDataSource }
@@ -1673,7 +1687,7 @@ export default function MetroMap({
     if (busSrc) busSrc.setData(buildStcpVehiclesGeoJson(vehicles));
     onStcpTickRef.current(simSecRef.current, vehicles, effectiveSource);
     map.triggerRepaint();
-  }, [visibleStcpLines, liveStcpVehicles, stcpSource]);
+  }, [visibleStcpLines, liveStcpVehicles, stcpFetchedAtMs, stcpSource]);
 
   // Sync selection highlights
   useEffect(() => {

@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "parse-gtfs": "node scripts/parse-gtfs.mjs",
+    "parse-stcp-gtfs": "node scripts/parse-stcp-gtfs.mjs",
     "postinstall": "node -e \"require('fs').copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs','public/maplibre-gl-worker.js')\""
   },
   "dependencies": {

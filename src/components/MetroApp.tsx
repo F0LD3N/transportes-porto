@@ -64,6 +64,7 @@ export default function MetroApp() {
   const [liveStcpVehicles, setLiveStcpVehicles] = useState<RawLiveStcpVehicle[]>(
     []
   );
+  const [stcpFetchedAtMs, setStcpFetchedAtMs] = useState<number>(0);
   const [stcpApiSource, setStcpApiSource] =
     useState<StcpDataSource>("schedule_sim");
   const [effectiveStcpSource, setEffectiveStcpSource] =
@@ -109,6 +110,7 @@ export default function MetroApp() {
         if (cancelled) return;
         if (data.source === "live_gps" && Array.isArray(data.vehicles)) {
           setStcpApiSource("live_gps");
+          setStcpFetchedAtMs(Date.now());
           setLiveStcpVehicles(data.vehicles);
         } else {
           setStcpApiSource("schedule_sim");
@@ -376,6 +378,7 @@ export default function MetroApp() {
         visibleLines={visibleLines}
         visibleStcpLines={visibleStcpLines}
         liveStcpVehicles={liveStcpVehicles}
+        stcpFetchedAtMs={stcpFetchedAtMs}
         stcpSource={stcpApiSource}
         selectedStationId={selectedStationId}
         selectedTrainId={selectedTrainId}

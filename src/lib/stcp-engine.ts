@@ -302,10 +302,10 @@ export function computeSimulatedStcpVehicles(
 export function mapLiveStcpVehicles(
   rawVehicles: RawLiveStcpVehicle[],
   visibleLines?: Set<string>,
-  nowMs?: number
+  elapsedSincePollSec = 0
 ): StcpVehicle[] {
   const mapped: StcpVehicle[] = [];
-  const currentMs = nowMs ?? 0;
+  const dtSec = Math.max(0, Math.min(22, elapsedSincePollSec));
 
   for (const raw of rawVehicles) {
     if (visibleLines && !visibleLines.has(raw.lineId)) continue;
@@ -317,21 +317,18 @@ export function mapLiveStcpVehicles(
     );
     if (!dir || dir.stops.length < 2) continue;
 
-    // Gentle dead-reckoning along bearing so live GPS buses glide smoothly between polls
+    // Smooth continuous dead-reckoning starting at 0s on every API poll
     let lat = raw.lat;
     let lng = raw.lng;
-    if (currentMs > 0 && raw.observedAt && raw.speedMs > 0.8) {
-      const obsMs = Date.parse(raw.observedAt);
-      if (!Number.isNaN(obsMs)) {
-        const dtSec = Math.max(0, Math.min(25, (currentMs - obsMs) / 1000));
-        const distAdv = Math.min(180, Math.min(raw.speedMs, 11) * dtSec);
-        const rad = toRad(raw.bearing);
-        const dLat = (Math.cos(rad) * distAdv) / 111320;
-        const dLng =
-          (Math.sin(rad) * distAdv) / (111320 * Math.cos(toRad(raw.lat)));
-        lat += dLat;
-        lng += dLng;
-      }
+    const moveSpeed = raw.speedMs > 0.4 ? Math.min(raw.speedMs, 12) : 0;
+    if (dtSec > 0 && moveSpeed > 0) {
+      const distAdv = moveSpeed * dtSec;
+      const rad = toRad(raw.bearing);
+      const dLat = (Math.cos(rad) * distAdv) / 111320;
+      const dLng =
+        (Math.sin(rad) * distAdv) / (111320 * Math.cos(toRad(raw.lat)));
+      lat += dLat;
+      lng += dLng;
     }
 
     // Infer closest stop along the route
@@ -346,7 +343,7 @@ export function mapLiveStcpVehicles(
     }
 
     const lastIdx = dir.stops.length - 1;
-    const isStopped = raw.speedMs < 0.8 && bestDist < 120;
+    const isStopped = raw.speedMs <= 0.4 && bestDist < 120;
     const fromIdx = Math.min(bestStopIdx, Math.max(0, lastIdx - 1));
     const toIdx = Math.min(fromIdx + 1, lastIdx);
 

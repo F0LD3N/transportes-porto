@@ -142,10 +142,14 @@ export default function Sidebar({
             <Image
               src={mode === "metro" ? "/metroportologo.svg" : "/stcp-logo.svg"}
               alt={mode === "metro" ? "Metro do Porto" : "STCP"}
-              width={36}
+              width={mode === "metro" ? 36 : 58}
               height={36}
               unoptimized
-              className="h-9 w-9 shrink-0 rounded-xl shadow-xs"
+              className={
+                mode === "metro"
+                  ? "h-9 w-9 shrink-0 rounded-xl shadow-xs"
+                  : "h-7 w-auto shrink-0 object-contain"
+              }
             />
             <div className="min-w-0 leading-tight">
               <h1 className="truncate text-[14.5px] font-bold tracking-tight text-slate-900">
@@ -229,13 +233,13 @@ export default function Sidebar({
             >
               <Image
                 src="/stcp-logo.svg"
-                alt=""
-                width={18}
-                height={18}
+                alt="STCP"
+                width={52}
+                height={19}
                 unoptimized
-                className="h-4.5 w-4.5 rounded-sm"
+                className="h-4.5 w-auto object-contain"
               />
-              <span>STCP</span>
+              <span className="sr-only">STCP</span>
             </button>
           </div>
         </div>
@@ -683,6 +687,16 @@ export default function Sidebar({
                   );
                 })}
           </div>
+
+          {mode === "stcp" && (
+            <div className="border-t border-black/5 bg-slate-50/75 px-3.5 py-2 text-[10px] leading-snug text-slate-500">
+              Traçados aproximados · importa o GTFS oficial da STCP (
+              <code className="rounded bg-slate-200/70 px-1 py-0.5 text-[9.5px] text-slate-700">
+                parse-stcp-gtfs.mjs
+              </code>
+              ) para percursos exatos.
+            </div>
+          )}
         </div>
       </div>
     </aside>
