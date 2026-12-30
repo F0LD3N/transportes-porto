@@ -20,6 +20,8 @@ import {
   X,
 } from "lucide-react";
 import type { BusNetwork } from "@/lib/bus-engine";
+import { cpLineMap, cpLines, cpStationsWithSearch } from "@/lib/cp-engine";
+import type { MetroLineAlert } from "@/lib/metro-alerts";
 import {
   lineMap,
   lines,
@@ -29,16 +31,30 @@ import {
 import LineThermometer from "@/components/LineThermometer";
 import VehicleDetailView from "@/components/VehicleDetailView";
 import type { BusLine, BusStopWithLines, BusVehicle, TransitMode } from "@/types/bus";
+import type {
+  ActiveCpTrain,
+  CpLine,
+  CpLineId,
+  CpLiveDepartureStatus,
+  CpStation,
+} from "@/types/cp";
 import type { ActiveTrain, LineId, MetroLine, Station } from "@/types/metro";
 import { STCP_GROUPS, type StcpGroupId } from "@/types/stcp";
 import { UNIR_GROUPS, type UnirGroupId } from "@/types/unir";
 
+export type FavoriteKind = "stop" | "line";
+
 export interface FavoriteEntry {
   id: string;
   mode: TransitMode;
+  kind?: FavoriteKind;
   name: string;
   code?: string;
+  color?: string;
+  textColor?: string;
 }
+
+export type ActiveTab = TransitMode | "favorites";
 
 interface SearchOption {
   key: string;
@@ -57,12 +73,29 @@ interface SearchOption {
 
 interface SidebarProps {
   mode: TransitMode;
+  activeTab: ActiveTab;
+  onChangeTab: (tab: ActiveTab) => void;
   searchInputRef: RefObject<HTMLInputElement | null>;
   onSearchFocus: () => void;
   favorites: FavoriteEntry[];
+  favoriteLineIds: Set<string>;
+  favNetworkFilter: Set<TransitMode>;
+  favSelectedLine: { mode: TransitMode; lineId: string } | null;
+  onToggleFavNetwork: (net: TransitMode) => void;
+  onResetFavFilters: () => void;
+  onSelectFavLine: (mode: TransitMode, lineId: string) => void;
+  onToggleLineFavorite: (
+    operator: TransitMode,
+    id: string,
+    name: string,
+    color?: string,
+    textColor?: string
+  ) => void;
+  onRemoveFavorite: (fav: FavoriteEntry) => void;
   onPickFavorite: (fav: FavoriteEntry) => void;
   onChangeMode: (mode: TransitMode) => void;
   activeTrainCount: number;
+  totalMetroActiveCount: number;
   activeTrains: ActiveTrain[];
   lineCounts: Record<LineId, number>;
   visibleLines: Set<LineId>;
@@ -74,9 +107,26 @@ interface SidebarProps {
   onPickStation: (station: Station) => void;
   onSelectMetroStationById: (stationId: string) => void;
   onSelectMetroTrain: (tripId: string) => void;
+  totalCpActiveCount: number;
+  activeCpTrains: ActiveCpTrain[];
+  cpLineCounts: Record<CpLineId, number>;
+  visibleCpLines: Set<CpLineId>;
+  focusedCpLineId: CpLineId | null;
+  onFocusCpLine: (lineId: CpLineId) => void;
+  onClearFocusedCpLine: () => void;
+  onFitCpLine: (lineId: CpLineId) => void;
+  onResetCpLines: () => void;
+  onPickCpStation: (station: CpStation) => void;
+  onSelectCpStationById: (stationId: string) => void;
+  onSelectCpTrain: (tripId: string) => void;
+  selectedCpTrain: ActiveCpTrain | null;
+  cpLiveStatus?: CpLiveDepartureStatus | null;
+  metroLineAlerts?: MetroLineAlert[];
   stcpNetwork: BusNetwork<StcpGroupId> | null;
   stcpLoading: boolean;
   activeStcpCount: number;
+  stcpLiveTotal: number;
+  stcpLastLiveMs?: number;
   activeStcpVehicles: BusVehicle[];
   stcpLineCounts: Record<string, number>;
   visibleStcpLines: Set<string>;
@@ -96,6 +146,7 @@ interface SidebarProps {
   unirLineCounts: Record<string, number>;
   unirLiveCountsByLine?: Record<string, number>;
   unirLiveTotal?: number;
+  unirLastLiveMs?: number;
   visibleUnirLines: Set<string>;
   selectedUnirLineId: string | null;
   onClearFocusedUnirLine: () => void;
@@ -119,16 +170,28 @@ const MODE_LABELS: Record<TransitMode, string> = {
   metro: "Metro",
   stcp: "STCP",
   unir: "UNIR",
+  cp: "CP",
 };
 
 export default function Sidebar({
   mode,
+  activeTab,
+  onChangeTab,
   searchInputRef,
   onSearchFocus,
   favorites,
+  favoriteLineIds,
+  favNetworkFilter,
+  favSelectedLine,
+  onToggleFavNetwork,
+  onResetFavFilters,
+  onSelectFavLine,
+  onToggleLineFavorite,
+  onRemoveFavorite,
   onPickFavorite,
   onChangeMode,
   activeTrainCount,
+  totalMetroActiveCount,
   activeTrains,
   lineCounts,
   visibleLines,
@@ -140,9 +203,26 @@ export default function Sidebar({
   onPickStation,
   onSelectMetroStationById,
   onSelectMetroTrain,
+  totalCpActiveCount,
+  activeCpTrains,
+  cpLineCounts,
+  visibleCpLines,
+  focusedCpLineId,
+  onFocusCpLine,
+  onClearFocusedCpLine,
+  onFitCpLine,
+  onResetCpLines,
+  onPickCpStation,
+  onSelectCpStationById,
+  onSelectCpTrain,
+  selectedCpTrain,
+  cpLiveStatus = null,
+  metroLineAlerts = [],
   stcpNetwork,
   stcpLoading,
   activeStcpCount,
+  stcpLiveTotal,
+  stcpLastLiveMs,
   activeStcpVehicles,
   stcpLineCounts,
   visibleStcpLines,
@@ -162,6 +242,7 @@ export default function Sidebar({
   unirLineCounts,
   unirLiveCountsByLine,
   unirLiveTotal = 0,
+  unirLastLiveMs,
   visibleUnirLines,
   selectedUnirLineId,
   onClearFocusedUnirLine,
@@ -449,15 +530,70 @@ export default function Sidebar({
       onPickUnirStop
     );
 
+    const cpItems: SearchOption[] = [];
+    for (const line of cpLines) {
+      if (
+        normalizeSearchText(line.id).includes(q) ||
+        normalizeSearchText(line.name).includes(q) ||
+        normalizeSearchText(line.terminals[0]).includes(q) ||
+        normalizeSearchText(line.terminals[1]).includes(q)
+      ) {
+        cpItems.push({
+          key: `cp-l-${line.id}`,
+          originMode: "cp",
+          kind: "line",
+          badgeText: line.shortName,
+          badgeBg: line.color,
+          badgeColor: line.textColor,
+          isPill: true,
+          title: `CP · ${line.name}`,
+          subtitle: `${line.terminals[0]} – ${line.terminals[1]}`,
+          onSelect: () => {
+            if (mode !== "cp") onChangeMode("cp");
+            onFocusCpLine(line.id);
+          },
+        });
+      }
+    }
+    const matchedCpStations = cpStationsWithSearch
+      .filter((s) => s.normName.includes(q))
+      .slice(0, mode === "cp" ? 8 : 4);
+    for (const st of matchedCpStations) {
+      cpItems.push({
+        key: `cp-s-${st.id}`,
+        originMode: "cp",
+        kind: "stop",
+        badgeText: "CP",
+        badgeBg: "#006A4E",
+        badgeColor: "#FFFFFF",
+        isPill: true,
+        title: st.name,
+        linePills: st.lines.map((lid) => {
+          const line = cpLineMap.get(lid);
+          return {
+            id: lid,
+            bg: line?.color ?? "#006A4E",
+            fg: line?.textColor ?? "#FFFFFF",
+          };
+        }),
+        onSelect: () => {
+          if (mode !== "cp") onChangeMode("cp");
+          onPickCpStation(st);
+        },
+      });
+    }
+
     // Prioritize current active mode first
     const ordered: SearchOption[] =
       mode === "metro"
-        ? [...metroItems, ...stcpItems, ...unirItems]
-        : mode === "stcp"
-          ? [...stcpItems, ...metroItems, ...unirItems]
-          : [...unirItems, ...metroItems, ...stcpItems];
+        ? [...metroItems, ...cpItems, ...stcpItems, ...unirItems]
+        : mode === "cp"
+          ? [...cpItems, ...metroItems, ...stcpItems, ...unirItems]
+          : mode === "stcp"
+            ? [...stcpItems, ...metroItems, ...cpItems, ...unirItems]
+            : [...unirItems, ...metroItems, ...cpItems, ...stcpItems];
 
-    return ordered.slice(0, 16);
+    return ordered.slice(0, 18);
   }, [
     query,
     mode,
@@ -466,6 +602,8 @@ export default function Sidebar({
     onChangeMode,
     onFocusMetroLine,
     onPickStation,
+    onFocusCpLine,
+    onPickCpStation,
     onFocusStcpLine,
     onPickStcpStop,
     onFocusUnirLine,
@@ -491,6 +629,10 @@ export default function Sidebar({
     mode === "metro" && focusedMetroLineId
       ? lineMap.get(focusedMetroLineId) ?? null
       : null;
+  const focusedCpLine: CpLine | null =
+    mode === "cp" && focusedCpLineId
+      ? cpLineMap.get(focusedCpLineId) ?? null
+      : null;
   const focusedStcpLine: BusLine<StcpGroupId> | null =
     mode === "stcp" && selectedStcpLineId
       ? stcpNetwork?.lineMap.get(selectedStcpLineId) ?? null
@@ -509,24 +651,55 @@ export default function Sidebar({
 
   const hasDesktopDetail = Boolean(
     selectedTrain ||
+      selectedCpTrain ||
       activeBusVehicle ||
       focusedMetroLine ||
+      focusedCpLine ||
       focusedStcpLine ||
       focusedUnirLine
   );
 
-  const modeFavorites = favorites.filter((f) => f.mode === mode);
-  const logoSrc =
-    mode === "metro"
+  const isFavTab = activeTab === "favorites";
+  const allFavorites = favorites;
+  const favLines = allFavorites.filter((f) => f.kind === "line");
+  const favStops = allFavorites.filter((f) => (f.kind ?? "stop") === "stop");
+  const filteredFavLines = favLines.filter((f) => favNetworkFilter.has(f.mode));
+  const filteredFavStops = favStops.filter((f) => favNetworkFilter.has(f.mode));
+  const allFavNetsSelected = favNetworkFilter.size === 4 && !favSelectedLine;
+  const allCpVisible = visibleCpLines.size === cpLines.length;
+  const stcpDisplayTotal =
+    stcpLiveTotal > 0 ? stcpLiveTotal : activeStcpCount;
+  const unirDisplayTotal =
+    unirLiveTotal > 0 ? unirLiveTotal : activeUnirCount;
+  const modeFavorites = favorites.filter(
+    (f) => f.mode === mode && (f.kind ?? "stop") === "stop"
+  );
+  const logoSrc = isFavTab
+    ? "/metroportologo.svg"
+    : mode === "metro"
       ? "/metroportologo.svg"
-      : mode === "stcp"
-        ? "/stcp-logo.svg"
-        : "/unir-logo.png";
+      : mode === "cp"
+        ? "/cp-logo.svg"
+        : mode === "stcp"
+          ? "/stcp-logo.svg"
+          : "/unir-logo.png";
+
+  const activeBusOp = activeBusVehicle?.operator ?? mode;
+  const desktopBusLineMap =
+    activeBusOp === "unir" ? unirNetwork?.lineMap : stcpNetwork?.lineMap;
+  const desktopBusLastLiveMs =
+    activeBusOp === "unir" ? unirLastLiveMs : stcpLastLiveMs;
+  const desktopBusUpcoming =
+    activeBusOp === "unir"
+      ? unirNetwork?.getVehicleUpcomingStops
+      : stcpNetwork?.getVehicleUpcomingStops;
+  const desktopBusStopPick =
+    activeBusOp === "unir" ? onPickUnirStopById : onPickStcpStopById;
 
   return (
     <aside
-      className="pointer-events-none fixed inset-x-3 top-0 z-30 md:inset-x-auto md:top-4 md:left-4 md:w-[364px]"
-      style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
+      className="pointer-events-none fixed inset-x-2.5 top-0 z-30 md:inset-x-auto md:top-4 md:left-4 md:w-[364px]"
+      style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}
     >
       <div
         className={`pointer-events-auto flex flex-col overflow-hidden rounded-2xl border border-black/6 bg-white/92 shadow-xl shadow-slate-900/8 backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/90 dark:shadow-black/45 ${
@@ -536,27 +709,23 @@ export default function Sidebar({
         }`}
       >
         {/* Desktop-only Vehicle Detail or Live Line Thermometer */}
-        {selectedTrain || activeBusVehicle ? (
+        {selectedTrain || selectedCpTrain || activeBusVehicle ? (
           <div className="hidden h-full min-h-0 flex-col md:flex">
             <VehicleDetailView
               train={selectedTrain}
+              cpTrain={selectedCpTrain}
+              cpLiveStatus={cpLiveStatus}
               busVehicle={activeBusVehicle}
-              busLineMap={
-                mode === "unir" ? unirNetwork?.lineMap : stcpNetwork?.lineMap
-              }
-              getBusUpcomingStops={
-                mode === "unir"
-                  ? unirNetwork?.getVehicleUpcomingStops
-                  : stcpNetwork?.getVehicleUpcomingStops
-              }
+              busLineMap={desktopBusLineMap}
+              lastLiveMs={desktopBusLastLiveMs}
+              getBusUpcomingStops={desktopBusUpcoming}
               isFollowing={isFollowing}
               onToggleFollow={onToggleFollow}
               onShowFullLine={onShowFullLine}
               onBack={onBackFromVehicle}
               onSelectMetroStation={onSelectMetroStationById}
-              onSelectBusStop={
-                mode === "unir" ? onPickUnirStopById : onPickStcpStopById
-              }
+              onSelectCpStation={onSelectCpStationById}
+              onSelectBusStop={desktopBusStopPick}
             />
           </div>
         ) : focusedMetroLine ? (
@@ -564,11 +733,44 @@ export default function Sidebar({
             <LineThermometer
               metroLine={focusedMetroLine}
               metroTrains={activeTrains}
+              metroAlerts={metroLineAlerts}
+              isFavorite={favoriteLineIds.has(`metro:${focusedMetroLine.id}`)}
+              onToggleFavorite={() =>
+                onToggleLineFavorite(
+                  "metro",
+                  focusedMetroLine.id,
+                  focusedMetroLine.name,
+                  focusedMetroLine.color,
+                  focusedMetroLine.textColor
+                )
+              }
               onBack={onClearFocusedMetroLine}
               onFitLine={() => onFitMetroLine(focusedMetroLine.id)}
               onSelectMetroStation={onSelectMetroStationById}
               onSelectMetroTrain={onSelectMetroTrain}
               onSwitchMetroLine={onFocusMetroLine}
+            />
+          </div>
+        ) : focusedCpLine ? (
+          <div className="hidden h-full min-h-0 flex-col md:flex">
+            <LineThermometer
+              cpLine={focusedCpLine}
+              cpTrains={activeCpTrains}
+              isFavorite={favoriteLineIds.has(`cp:${focusedCpLine.id}`)}
+              onToggleFavorite={() =>
+                onToggleLineFavorite(
+                  "cp",
+                  focusedCpLine.id,
+                  focusedCpLine.name,
+                  focusedCpLine.color,
+                  focusedCpLine.textColor
+                )
+              }
+              onBack={onClearFocusedCpLine}
+              onFitLine={() => onFitCpLine(focusedCpLine.id)}
+              onSelectCpStation={onSelectCpStationById}
+              onSelectCpTrain={onSelectCpTrain}
+              onSwitchCpLine={onFocusCpLine}
             />
           </div>
         ) : focusedStcpLine ? (
@@ -579,6 +781,16 @@ export default function Sidebar({
               busVehicles={activeStcpVehicles}
               busStopMap={stcpNetwork?.stopMap}
               busLineMap={stcpNetwork?.lineMap}
+              isFavorite={favoriteLineIds.has(`stcp:${focusedStcpLine.id}`)}
+              onToggleFavorite={() =>
+                onToggleLineFavorite(
+                  "stcp",
+                  focusedStcpLine.id,
+                  focusedStcpLine.name,
+                  focusedStcpLine.color,
+                  focusedStcpLine.textColor
+                )
+              }
               onBack={onClearFocusedStcpLine}
               onFitLine={() => onFitStcpLine(focusedStcpLine.id)}
               onSelectBusStop={onPickStcpStopById}
@@ -594,6 +806,16 @@ export default function Sidebar({
               busVehicles={activeUnirVehicles}
               busStopMap={unirNetwork?.stopMap}
               busLineMap={unirNetwork?.lineMap}
+              isFavorite={favoriteLineIds.has(`unir:${focusedUnirLine.id}`)}
+              onToggleFavorite={() =>
+                onToggleLineFavorite(
+                  "unir",
+                  focusedUnirLine.id,
+                  focusedUnirLine.name,
+                  focusedUnirLine.color,
+                  focusedUnirLine.textColor
+                )
+              }
               onBack={onClearFocusedUnirLine}
               onFitLine={() => onFitUnirLine(focusedUnirLine.id)}
               onSelectBusStop={onPickUnirStopById}
@@ -609,67 +831,72 @@ export default function Sidebar({
             hasDesktopDetail ? "md:hidden" : ""
           }`}
         >
-          {/* Header with dynamic operator logo */}
-          <div className="flex items-center justify-between gap-2.5 px-3.5 pt-3 pb-2.5">
-            <div className="flex min-w-0 items-center gap-2.5">
+          {/* Header with dynamic operator logo (compact on mobile) */}
+          <div className="flex items-center justify-between gap-2 px-3 pt-2 pb-1.5 md:gap-2.5 md:px-3.5 md:pt-3 md:pb-2.5">
+            <div className="flex min-w-0 items-center gap-2 md:gap-2.5">
               <Image
                 src={logoSrc}
-                alt={MODE_LABELS[mode]}
-                width={mode === "metro" ? 36 : mode === "unir" ? 68 : 58}
-                height={mode === "unir" ? 28 : 36}
+                alt={isFavTab ? "Favoritos" : MODE_LABELS[mode]}
+                width={mode === "metro" || isFavTab ? 36 : mode === "unir" ? 68 : 58}
+                height={mode === "unir" && !isFavTab ? 28 : 36}
                 unoptimized
                 className={
-                  mode === "metro"
-                    ? "h-9 w-9 shrink-0 rounded-xl bg-white p-0.5 shadow-xs"
+                  mode === "metro" || isFavTab
+                    ? "h-8 w-8 shrink-0 rounded-xl bg-white p-0.5 shadow-xs md:h-9 md:w-9"
                     : mode === "unir"
-                      ? "h-7 w-auto shrink-0 object-contain dark:rounded-lg dark:bg-white/95 dark:px-1.5 dark:py-0.5"
-                      : "h-7 w-auto shrink-0 object-contain"
+                      ? "h-6 w-auto shrink-0 object-contain md:h-7 dark:rounded-lg dark:bg-white/95 dark:px-1.5 dark:py-0.5"
+                      : "h-6 w-auto shrink-0 object-contain md:h-7"
                 }
               />
               <div className="min-w-0 leading-tight">
-                <h1 className="truncate text-[14.5px] font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                <h1 className="truncate text-[13.5px] font-bold tracking-tight text-slate-900 md:text-[14.5px] dark:text-slate-100">
                   Transportes do Porto{" "}
                   <span
                     className={
-                      mode === "unir"
+                      !isFavTab && mode === "unir"
                         ? "font-medium text-[#009B77]"
-                        : "font-medium text-sky-600 dark:text-sky-400"
+                        : isFavTab
+                          ? "font-medium text-amber-500"
+                          : "font-medium text-sky-600 dark:text-sky-400"
                     }
                   >
                     — Live
                   </span>
                 </h1>
-                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] font-medium text-slate-500 md:text-[11px] dark:text-slate-400">
                   <span className="relative flex h-2 w-2 shrink-0">
                     <span
                       className={`relative inline-flex h-2 w-2 rounded-full ${
-                        mode === "unir"
-                          ? unirTotalLines > 0 &&
-                            (visibleUnirLines.size > 0 || unirLiveTotal > 0)
-                            ? "bg-[#009B77]"
-                            : "bg-slate-400"
-                          : mode === "stcp"
-                            ? visibleStcpLines.size > 0
-                              ? "bg-emerald-500"
+                        isFavTab
+                          ? "bg-amber-400"
+                          : mode === "cp"
+                            ? totalCpActiveCount > 0
+                              ? "bg-[#006A4E]"
                               : "bg-slate-400"
-                            : "bg-sky-500"
+                            : mode === "unir"
+                              ? unirDisplayTotal > 0
+                                ? "bg-[#009B77]"
+                                : "bg-slate-400"
+                              : mode === "stcp"
+                                ? stcpDisplayTotal > 0
+                                  ? "bg-emerald-500"
+                                  : "bg-slate-400"
+                                : totalMetroActiveCount > 0
+                                  ? "bg-sky-500"
+                                  : "bg-slate-400"
                       }`}
                     />
                   </span>
                   <span className="truncate tabular-nums">
-                    {mode === "metro"
-                      ? `${activeTrainCount} metros · Metro · STCP · UNIR`
-                      : mode === "stcp"
-                        ? visibleStcpLines.size === 0
-                          ? "STCP · Nenhuma linha ativa"
-                          : `${activeStcpCount} autocarros · ${visibleStcpLines.size} linha(s)`
-                        : unirTotalLines === 0
-                          ? "UNIR · Aguarda importação GTFS"
-                          : visibleUnirLines.size === 0
-                            ? unirLiveTotal > 0
-                              ? `UNIR · ${unirLiveTotal} autocarros GPS ao vivo`
-                              : "UNIR · Nenhum lote ativo"
-                            : `${activeUnirCount} autocarros · ${visibleUnirLines.size} linha(s)`}
+                    {isFavTab
+                      ? `Favoritos · ${allFavorites.length} ${allFavorites.length === 1 ? "guardado" : "guardados"}`
+                      : mode === "metro"
+                        ? `Metro · ${totalMetroActiveCount} metros ativos`
+                        : mode === "cp"
+                          ? `CP · ${totalCpActiveCount} comboios ativos`
+                          : mode === "stcp"
+                            ? `STCP · ${stcpDisplayTotal} autocarros ativos`
+                            : `UNIR · ${unirDisplayTotal} autocarros ativos`}
                   </span>
                 </div>
               </div>
@@ -680,34 +907,35 @@ export default function Sidebar({
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-expanded={mobileOpen}
               aria-label={mobileOpen ? "Recolher painel" : "Abrir pesquisa e linhas"}
-              className="flex h-9 shrink-0 items-center gap-1 rounded-xl border border-black/8 bg-slate-100/90 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200/80 md:hidden dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+              className="flex h-8 shrink-0 items-center gap-1 rounded-xl border border-black/8 bg-slate-100/90 px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-200/80 md:hidden dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
             >
-              <span>{mobileOpen ? "Fechar" : "Linhas"}</span>
+              <span>{mobileOpen ? "Fechar" : isFavTab ? "Lista" : "Linhas"}</span>
               {mobileOpen ? (
-                <ChevronUp className="h-4 w-4" />
+                <ChevronUp className="h-3.5 w-3.5" />
               ) : (
-                <ChevronDown className="h-4 w-4" />
+                <ChevronDown className="h-3.5 w-3.5" />
               )}
             </button>
           </div>
 
-          {/* 3-Mode Segmented Control: Metro | STCP | UNIR */}
-          <div className="px-3.5 pb-2.5">
+          {/* 5-Tab Segmented Control: Metro | STCP | UNIR | CP | Favs */}
+          <div className="px-2.5 pb-1.5 md:px-3 md:pb-2.5">
             <div
-              className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100/95 p-1 ring-1 ring-black/5 dark:bg-slate-800/90 dark:ring-white/10"
+              className="grid grid-cols-5 gap-0.5 rounded-xl bg-slate-100/95 p-0.5 ring-1 ring-black/5 md:gap-1 md:p-1 dark:bg-slate-800/90 dark:ring-white/10"
               role="tablist"
               aria-label="Modo de transporte"
             >
               <button
                 type="button"
                 role="tab"
-                aria-selected={mode === "metro"}
+                aria-selected={activeTab === "metro"}
                 onClick={() => {
                   onChangeMode("metro");
+                  onChangeTab("metro");
                   setQuery("");
                 }}
-                className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all ${
-                  mode === "metro"
+                className={`flex h-8 items-center justify-center gap-1 rounded-lg text-[11px] font-bold transition-all md:h-9 md:gap-1.5 md:text-xs ${
+                  activeTab === "metro"
                     ? "bg-white text-slate-900 shadow-sm ring-1 ring-black/6 dark:bg-slate-900 dark:text-slate-100 dark:ring-white/10"
                     : "text-slate-500 opacity-75 hover:text-slate-800 hover:opacity-100 dark:text-slate-400 dark:hover:text-slate-200"
                 }`}
@@ -715,23 +943,24 @@ export default function Sidebar({
                 <Image
                   src="/metroportologo.svg"
                   alt=""
-                  width={16}
-                  height={16}
+                  width={15}
+                  height={15}
                   unoptimized
-                  className="h-4 w-4 rounded-sm bg-white p-[1px]"
+                  className="h-3.5 w-3.5 rounded-sm bg-white p-[1px] md:h-4 md:w-4"
                 />
                 <span>Metro</span>
               </button>
               <button
                 type="button"
                 role="tab"
-                aria-selected={mode === "stcp"}
+                aria-selected={activeTab === "stcp"}
                 onClick={() => {
                   onChangeMode("stcp");
+                  onChangeTab("stcp");
                   setQuery("");
                 }}
-                className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all ${
-                  mode === "stcp"
+                className={`flex h-8 items-center justify-center gap-1 rounded-lg text-[11px] font-bold transition-all md:h-9 md:text-xs ${
+                  activeTab === "stcp"
                     ? "bg-white text-slate-900 shadow-sm ring-1 ring-black/6 dark:bg-slate-900 dark:text-slate-100 dark:ring-white/10"
                     : "text-slate-500 opacity-75 hover:text-slate-800 hover:opacity-100 dark:text-slate-400 dark:hover:text-slate-200"
                 }`}
@@ -739,23 +968,24 @@ export default function Sidebar({
                 <Image
                   src="/stcp-logo.svg"
                   alt="STCP"
-                  width={44}
+                  width={42}
                   height={16}
                   unoptimized
-                  className="h-4 w-auto object-contain"
+                  className="h-3.5 w-auto object-contain md:h-4"
                 />
                 <span className="sr-only">STCP</span>
               </button>
               <button
                 type="button"
                 role="tab"
-                aria-selected={mode === "unir"}
+                aria-selected={activeTab === "unir"}
                 onClick={() => {
                   onChangeMode("unir");
+                  onChangeTab("unir");
                   setQuery("");
                 }}
-                className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all ${
-                  mode === "unir"
+                className={`flex h-8 items-center justify-center gap-1 rounded-lg text-[11px] font-bold transition-all md:h-9 md:text-xs ${
+                  activeTab === "unir"
                     ? "bg-white text-[#009B77] shadow-sm ring-1 ring-[#009B77]/35 dark:bg-slate-900 dark:text-emerald-400 dark:ring-emerald-500/40"
                     : "text-slate-500 opacity-75 hover:text-[#009B77] hover:opacity-100 dark:text-slate-400 dark:hover:text-emerald-400"
                 }`}
@@ -763,12 +993,59 @@ export default function Sidebar({
                 <Image
                   src="/unir-logo.png"
                   alt="UNIR"
-                  width={44}
-                  height={18}
+                  width={42}
+                  height={17}
                   unoptimized
-                  className="h-[17px] w-auto object-contain dark:rounded dark:bg-white/95 dark:px-1 dark:py-[1px]"
+                  className="h-[15px] w-auto object-contain md:h-[17px] dark:rounded dark:bg-white/95 dark:px-1 dark:py-[1px]"
                 />
                 <span className="sr-only">UNIR</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "cp"}
+                onClick={() => {
+                  onChangeMode("cp");
+                  onChangeTab("cp");
+                  setQuery("");
+                }}
+                className={`flex h-8 items-center justify-center gap-1 rounded-lg text-[11px] font-bold transition-all md:h-9 md:text-xs ${
+                  activeTab === "cp"
+                    ? "bg-white text-[#006A4E] shadow-sm ring-1 ring-[#006A4E]/35 dark:bg-slate-900 dark:text-emerald-400 dark:ring-emerald-500/40"
+                    : "text-slate-500 opacity-75 hover:text-[#006A4E] hover:opacity-100 dark:text-slate-400 dark:hover:text-emerald-400"
+                }`}
+              >
+                <Image
+                  src="/cp-logo.svg"
+                  alt=""
+                  width={16}
+                  height={16}
+                  unoptimized
+                  className="h-4 w-4 shrink-0 rounded-sm"
+                />
+                <span className="hidden sm:inline">CP</span>
+                <span className="sr-only sm:hidden">CP</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isFavTab}
+                onClick={() => {
+                  onChangeTab("favorites");
+                  setQuery("");
+                }}
+                className={`flex h-8 items-center justify-center gap-1 rounded-lg text-[11px] font-bold transition-all md:h-9 md:text-xs ${
+                  isFavTab
+                    ? "bg-white text-amber-600 shadow-sm ring-1 ring-amber-400/40 dark:bg-slate-900 dark:text-amber-400 dark:ring-amber-500/40"
+                    : "text-slate-500 opacity-75 hover:text-amber-600 hover:opacity-100 dark:text-slate-400 dark:hover:text-amber-400"
+                }`}
+              >
+                <Star
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    isFavTab ? "fill-amber-400 text-amber-500" : ""
+                  }`}
+                />
+                <span className="truncate">Favs</span>
               </button>
             </div>
           </div>
@@ -783,11 +1060,112 @@ export default function Sidebar({
               onPointerCancel={endChipsDrag}
               onClickCapture={handleChipsClickCapture}
               onWheel={handleChipsWheel}
-              className={`no-scrollbar flex select-none touch-pan-x items-center gap-1.5 overflow-x-auto border-t border-black/5 px-3 py-2 md:hidden dark:border-white/10 ${
+              className={`no-scrollbar flex select-none touch-pan-x items-center gap-1.5 overflow-x-auto border-t border-black/5 px-3 py-1.5 md:hidden dark:border-white/10 ${
                 isDraggingChips ? "cursor-grabbing" : "cursor-grab"
               }`}
             >
-              {mode === "metro"
+              {isFavTab ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onResetFavFilters}
+                    className={`flex h-7 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold transition-all active:scale-95 ${
+                      allFavNetsSelected
+                        ? "bg-amber-500 text-white shadow-xs"
+                        : "bg-slate-100/80 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                    }`}
+                  >
+                    Tudo
+                  </button>
+                  {(["metro", "stcp", "unir", "cp"] as const).map((net) => {
+                    const active = favNetworkFilter.has(net) && !favSelectedLine;
+                    const bg =
+                      net === "cp"
+                        ? "#006A4E"
+                        : net === "unir"
+                          ? "#009B77"
+                          : net === "stcp"
+                            ? "#0072CE"
+                            : "#0f172a";
+                    return (
+                      <button
+                        key={net}
+                        type="button"
+                        onClick={() => onToggleFavNetwork(net)}
+                        className={`flex h-7 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold transition-all active:scale-95 ${
+                          active
+                            ? "text-white shadow-xs"
+                            : "bg-slate-100/80 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                        }`}
+                        style={active ? { backgroundColor: bg } : undefined}
+                      >
+                        {MODE_LABELS[net]}
+                      </button>
+                    );
+                  })}
+                  {filteredFavLines.map((fav) => {
+                    const isSelected =
+                      favSelectedLine?.mode === fav.mode &&
+                      favSelectedLine?.lineId === fav.id;
+                    return (
+                      <button
+                        key={`chip-${fav.mode}-${fav.id}`}
+                        type="button"
+                        onClick={() => onSelectFavLine(fav.mode, fav.id)}
+                        className={`flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold transition-all active:scale-95 ${
+                          isSelected
+                            ? "shadow-xs ring-1 ring-black/15 dark:ring-white/25"
+                            : "bg-slate-100/80 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        }`}
+                        style={
+                          isSelected
+                            ? {
+                                backgroundColor: fav.color ?? "#0072CE",
+                                color: fav.textColor ?? "#FFFFFF",
+                              }
+                            : undefined
+                        }
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{
+                            backgroundColor: isSelected
+                              ? fav.textColor ?? "#FFFFFF"
+                              : fav.color ?? "#0072CE",
+                          }}
+                        />
+                        {fav.id}
+                      </button>
+                    );
+                  })}
+                </>
+              ) : mode === "cp" ? (
+                cpLines.map((line) => {
+                  const active = visibleCpLines.has(line.id);
+                  return (
+                    <button
+                      key={line.id}
+                      type="button"
+                      onClick={() => onFocusCpLine(line.id)}
+                      className={`flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold transition-all active:scale-95 ${
+                        active
+                          ? "bg-white text-slate-900 shadow-xs ring-1 ring-black/10 dark:bg-slate-800 dark:text-slate-100 dark:ring-white/15"
+                          : "bg-slate-100/70 text-slate-400 opacity-65 dark:bg-slate-800/60"
+                      }`}
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{
+                          backgroundColor: active ? line.color : "#94a3b8",
+                        }}
+                      />
+                      <span>
+                        {line.name.replace("Linha de ", "").replace("Linha do ", "")}
+                      </span>
+                    </button>
+                  );
+                })
+              ) : mode === "metro"
                 ? lines.map((line) => {
                     const active = visibleLines.has(line.id);
                     return (
@@ -795,14 +1173,14 @@ export default function Sidebar({
                         key={line.id}
                         type="button"
                         onClick={() => onFocusMetroLine(line.id)}
-                        className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold transition-all active:scale-95 ${
+                        className={`flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-bold transition-all active:scale-95 ${
                           active
                             ? "bg-white text-slate-900 shadow-xs ring-1 ring-black/10 dark:bg-slate-800 dark:text-slate-100 dark:ring-white/15"
                             : "bg-slate-100/70 text-slate-400 opacity-65 dark:bg-slate-800/60"
                         }`}
                       >
                         <span
-                          className="h-2.5 w-2.5 rounded-full"
+                          className="h-2 w-2 rounded-full"
                           style={{
                             backgroundColor: active ? line.color : "#94a3b8",
                           }}
@@ -928,7 +1306,7 @@ export default function Sidebar({
                       searchInputRef.current?.blur();
                     }
                   }}
-                  placeholder="Pesquisar estação, linha (205, 5001) ou código..."
+                  placeholder="Pesquisar estação, linha..."
                   aria-label="Pesquisa global de estações, linhas e paragens"
                   className="h-9.5 w-full bg-transparent text-base text-slate-900 placeholder:text-slate-400 focus:outline-none md:text-sm dark:text-slate-100"
                 />
@@ -1039,8 +1417,8 @@ export default function Sidebar({
               )}
             </div>
 
-            {/* Favorites block */}
-            {!hasQuery && modeFavorites.length > 0 && (
+            {/* Favorites quick strip inside operator tabs */}
+            {!hasQuery && !isFavTab && modeFavorites.length > 0 && (
               <div className="px-3.5 pb-2">
                 <div className="mb-1 flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
                   <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
@@ -1070,14 +1448,14 @@ export default function Sidebar({
             )}
 
             {/* Discrete clean-state helper message for STCP */}
-            {!hasQuery && mode === "stcp" && visibleStcpLines.size === 0 && (
+            {!hasQuery && !isFavTab && mode === "stcp" && visibleStcpLines.size === 0 && (
               <div className="mx-3.5 mb-2.5 rounded-xl border border-dashed border-slate-200 bg-slate-50/80 px-3 py-2 text-[11.5px] leading-snug text-slate-500 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400">
                 Escolhe um grupo ou pesquisa uma linha/paragem para começar.
               </div>
             )}
 
             {/* Discrete clean-state or GTFS setup notice for UNIR */}
-            {!hasQuery && mode === "unir" && (
+            {!hasQuery && !isFavTab && mode === "unir" && (
               unirLoading ? (
                 <div className="mx-3.5 mb-2.5 rounded-xl bg-emerald-50/80 px-3 py-2 text-[11.5px] text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
                   A carregar rede UNIR…
@@ -1107,16 +1485,74 @@ export default function Sidebar({
               ) : null
             )}
 
+            {/* Favorites Quick Filter Bar */}
+            {isFavTab && (
+              <div className="flex flex-col gap-2 px-3.5 pb-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onResetFavFilters}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-all ${
+                      allFavNetsSelected
+                        ? "bg-amber-500 text-white shadow-xs"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+                    }`}
+                  >
+                    Tudo
+                  </button>
+                  {(["metro", "stcp", "unir", "cp"] as const).map((net) => {
+                    const active = favNetworkFilter.has(net) && !favSelectedLine;
+                    const bg =
+                      net === "cp"
+                        ? "#006A4E"
+                        : net === "unir"
+                          ? "#009B77"
+                          : net === "stcp"
+                            ? "#0072CE"
+                            : "#0f172a";
+                    return (
+                      <button
+                        key={net}
+                        type="button"
+                        onClick={() => onToggleFavNetwork(net)}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-all ${
+                          active
+                            ? "text-white shadow-xs"
+                            : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400"
+                        }`}
+                        style={active ? { backgroundColor: bg } : undefined}
+                      >
+                        {MODE_LABELS[net]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Section header */}
             <div className="flex items-center justify-between px-3.5 pb-1.5">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                {mode === "metro"
-                  ? "Linhas da rede"
-                  : mode === "stcp"
-                    ? `Grupos STCP${stcpTotalLines > 0 ? ` (${stcpTotalLines} linhas)` : ""}`
-                    : `Lotes UNIR${unirTotalLines > 0 ? ` (${unirTotalLines} linhas)` : " (5 lotes)"}`}
+                {isFavTab
+                  ? `Os teus favoritos (${filteredFavLines.length + filteredFavStops.length})`
+                  : mode === "metro"
+                    ? "Linhas da rede"
+                    : mode === "cp"
+                      ? "Linhas Urbanos do Porto"
+                      : mode === "stcp"
+                        ? `Grupos STCP${stcpTotalLines > 0 ? ` (${stcpTotalLines} linhas)` : ""}`
+                        : `Lotes UNIR${unirTotalLines > 0 ? ` (${unirTotalLines} linhas)` : " (5 lotes)"}`}
               </span>
-              {mode === "metro" && !allMetroVisible && (
+              {!isFavTab && mode === "cp" && !allCpVisible && (
+                <button
+                  type="button"
+                  onClick={onResetCpLines}
+                  className="text-[11px] font-semibold text-[#006A4E] hover:underline dark:text-emerald-400"
+                >
+                  Mostrar todas
+                </button>
+              )}
+              {!isFavTab && mode === "metro" && !allMetroVisible && (
                 <button
                   type="button"
                   onClick={onResetLines}
@@ -1125,7 +1561,7 @@ export default function Sidebar({
                   Mostrar todas
                 </button>
               )}
-              {mode === "stcp" && visibleStcpLines.size > 0 && (
+              {!isFavTab && mode === "stcp" && visibleStcpLines.size > 0 && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1137,7 +1573,7 @@ export default function Sidebar({
                   Limpar
                 </button>
               )}
-              {mode === "unir" && visibleUnirLines.size > 0 && (
+              {!isFavTab && mode === "unir" && visibleUnirLines.size > 0 && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1151,25 +1587,247 @@ export default function Sidebar({
               )}
             </div>
 
-            {/* Scrollable lines / group accordions */}
-            <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto px-2.5 pb-3">
-              {mode === "metro" ? (
-                lines.map((line) => {
-                  const isActive = visibleLines.has(line.id);
-                  const count = lineCounts[line.id] ?? 0;
+            {/* Scrollable lines / group accordions / favorites */}
+            <div className="thin-scrollbar flex flex-1 flex-col gap-1.5 overflow-y-auto px-2.5 pb-3">
+              {isFavTab ? (
+                allFavorites.length === 0 ? (
+                  <div className="mx-1 rounded-2xl border border-dashed border-amber-200/80 bg-amber-50/50 px-4 py-6 text-center dark:border-amber-800/50 dark:bg-amber-950/25">
+                    <Star className="mx-auto mb-2 h-6 w-6 text-amber-400" />
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                      Ainda não tens favoritos
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                      Toca na estrela numa linha ou numa estação/paragem de
+                      Metro, STCP ou UNIR para a veres aqui e no mapa.
+                    </p>
+                  </div>
+                ) : filteredFavLines.length === 0 && filteredFavStops.length === 0 ? (
+                  <div className="mx-1 rounded-xl bg-slate-50 px-3 py-5 text-center text-xs text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+                    Sem favoritos nas redes selecionadas.
+                  </div>
+                ) : (
+                  <>
+                    {filteredFavLines.length > 0 && (
+                      <div className="flex flex-col gap-1">
+                        <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Linhas favoritas
+                        </div>
+                        {filteredFavLines.map((fav) => {
+                          const isSelected =
+                            favSelectedLine?.mode === fav.mode &&
+                            favSelectedLine?.lineId === fav.id;
+                          const badgeColor =
+                            fav.color ??
+                            (fav.mode === "unir" ? "#009B77" : "#0072CE");
+                          const badgeText = fav.textColor ?? "#FFFFFF";
+                          return (
+                            <div
+                              key={`fav-line-${fav.mode}-${fav.id}`}
+                              className={`flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 transition-all ${
+                                isSelected
+                                  ? "bg-amber-50/90 shadow-xs ring-1 ring-amber-400/60 dark:bg-amber-950/40 dark:ring-amber-500/50"
+                                  : "bg-white/85 ring-1 ring-black/6 hover:bg-white dark:bg-slate-800/80 dark:ring-white/10 dark:hover:bg-slate-800"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onSelectFavLine(fav.mode, fav.id);
+                                  setMobileOpen(false);
+                                }}
+                                className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                              >
+                                <span
+                                  className={`flex h-6.5 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold shadow-xs ${
+                                    fav.mode === "metro"
+                                      ? "w-6.5"
+                                      : "min-w-[2.4rem] px-2"
+                                  }`}
+                                  style={{
+                                    backgroundColor: badgeColor,
+                                    color: badgeText,
+                                  }}
+                                >
+                                  {fav.id}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                                      {fav.name}
+                                    </span>
+                                    <span className="shrink-0 rounded bg-slate-100 px-1 py-0.5 text-[9px] font-bold uppercase text-slate-500 dark:bg-slate-700 dark:text-slate-300">
+                                      {MODE_LABELS[fav.mode]}
+                                    </span>
+                                  </div>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onRemoveFavorite(fav)}
+                                aria-label="Remover dos favoritos"
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/60"
+                              >
+                                <Star className="h-3.5 w-3.5 fill-amber-400" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {filteredFavStops.length > 0 && (
+                      <div className="mt-1 flex flex-col gap-1">
+                        <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Estações e paragens
+                        </div>
+                        {filteredFavStops.map((fav) => (
+                          <div
+                            key={`fav-stop-${fav.mode}-${fav.id}`}
+                            className="flex items-center justify-between gap-2 rounded-xl bg-white/85 px-2.5 py-2 ring-1 ring-black/6 transition-colors hover:bg-white dark:bg-slate-800/80 dark:ring-white/10 dark:hover:bg-slate-800"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onPickFavorite(fav);
+                                setMobileOpen(false);
+                              }}
+                              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                            >
+                              <span
+                                className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-white ${
+                                  fav.mode === "cp"
+                                    ? "bg-[#006A4E]"
+                                    : fav.mode === "unir"
+                                      ? "bg-[#009B77]"
+                                      : fav.mode === "stcp"
+                                        ? "bg-[#0072CE]"
+                                        : "bg-slate-800 dark:bg-slate-600"
+                                }`}
+                              >
+                                {MODE_LABELS[fav.mode]}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                                  {fav.name}
+                                </div>
+                                {fav.code && (
+                                  <div className="font-mono text-[10px] text-slate-400">
+                                    {fav.code}
+                                  </div>
+                                )}
+                              </div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onRemoveFavorite(fav)}
+                              aria-label="Remover dos favoritos"
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/60"
+                            >
+                              <Star className="h-3.5 w-3.5 fill-amber-400" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )
+              ) : mode === "cp" ? (
+                cpLines.map((line) => {
+                  const isActive = visibleCpLines.has(line.id);
+                  const isFav = favoriteLineIds.has(`cp:${line.id}`);
+                  const count = cpLineCounts[line.id] ?? 0;
                   return (
-                    <button
+                    <div
                       key={line.id}
-                      type="button"
-                      onClick={() => onFocusMetroLine(line.id)}
-                      aria-pressed={isActive}
-                      className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-all active:scale-[0.99] ${
+                      className={`flex w-full items-center justify-between gap-1.5 rounded-xl px-2 py-1.5 transition-all ${
                         isActive
                           ? "bg-white/85 shadow-xs ring-1 ring-black/6 hover:bg-white dark:bg-slate-800/80 dark:ring-white/10 dark:hover:bg-slate-800"
-                          : "opacity-45 hover:bg-slate-100/70 hover:opacity-80 dark:hover:bg-slate-800/40"
+                          : "opacity-50 hover:bg-slate-100/70 hover:opacity-85 dark:hover:bg-slate-800/40"
                       }`}
                     >
-                      <div className="flex min-w-0 items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onFocusCpLine(line.id);
+                          setMobileOpen(false);
+                        }}
+                        aria-pressed={isActive}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                      >
+                        <span
+                          className="flex h-7 min-w-[2.1rem] shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold shadow-xs"
+                          style={{
+                            backgroundColor: isActive ? line.color : "#94a3b8",
+                            color: isActive ? line.textColor : "#FFFFFF",
+                          }}
+                        >
+                          {line.shortName}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                            {line.name}
+                          </div>
+                          <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                            {line.terminals[0]} – {line.terminals[1]}
+                          </div>
+                        </div>
+                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                          {count}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleLineFavorite(
+                              "cp",
+                              line.id,
+                              line.name,
+                              line.color,
+                              line.textColor
+                            );
+                          }}
+                          aria-label={
+                            isFav
+                              ? `Remover ${line.name} dos favoritos`
+                              : `Adicionar ${line.name} aos favoritos`
+                          }
+                          className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-amber-50 hover:text-amber-500 dark:hover:bg-amber-950/50"
+                        >
+                          <Star
+                            className={`h-3.5 w-3.5 ${
+                              isFav ? "fill-amber-400 text-amber-500" : ""
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : mode === "metro" ? (
+                lines.map((line) => {
+                  const isActive = visibleLines.has(line.id);
+                  const isFav = favoriteLineIds.has(`metro:${line.id}`);
+                  const count = lineCounts[line.id] ?? 0;
+                  return (
+                    <div
+                      key={line.id}
+                      className={`flex w-full items-center justify-between gap-1.5 rounded-xl px-2 py-1.5 transition-all ${
+                        isActive
+                          ? "bg-white/85 shadow-xs ring-1 ring-black/6 hover:bg-white dark:bg-slate-800/80 dark:ring-white/10 dark:hover:bg-slate-800"
+                          : "opacity-50 hover:bg-slate-100/70 hover:opacity-85 dark:hover:bg-slate-800/40"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onFocusMetroLine(line.id);
+                          setMobileOpen(false);
+                        }}
+                        aria-pressed={isActive}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                      >
                         <span
                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold shadow-xs"
                           style={{
@@ -1187,11 +1845,38 @@ export default function Sidebar({
                             {line.terminals[0]} – {line.terminals[1]}
                           </div>
                         </div>
+                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                          {count}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleLineFavorite(
+                              "metro",
+                              line.id,
+                              line.name,
+                              line.color,
+                              line.textColor
+                            );
+                          }}
+                          aria-label={
+                            isFav
+                              ? `Remover Linha ${line.id} dos favoritos`
+                              : `Adicionar Linha ${line.id} aos favoritos`
+                          }
+                          className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-amber-50 hover:text-amber-500 dark:hover:bg-amber-950/50"
+                        >
+                          <Star
+                            className={`h-3.5 w-3.5 ${
+                              isFav ? "fill-amber-400 text-amber-500" : ""
+                            }`}
+                          />
+                        </button>
                       </div>
-                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-slate-700 dark:bg-slate-700 dark:text-slate-200">
-                        {count}
-                      </span>
-                    </button>
+                    </div>
                   );
                 })
               ) : mode === "stcp" ? (
@@ -1271,24 +1956,30 @@ export default function Sidebar({
                           <div className="flex flex-col gap-1 border-t border-black/5 bg-slate-50/60 p-1.5 dark:border-white/5 dark:bg-slate-900/45">
                             {groupLines.map((line) => {
                               const isActive = visibleStcpLines.has(line.id);
+                              const isFav = favoriteLineIds.has(`stcp:${line.id}`);
                               const isSolo =
                                 isActive && visibleStcpLines.size === 1;
                               const count = stcpLineCounts[line.id] ?? 0;
                               return (
-                                <button
+                                <div
                                   key={line.id}
-                                  type="button"
-                                  onClick={() => onFocusStcpLine(line.id)}
-                                  aria-pressed={isActive}
-                                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-all ${
+                                  className={`flex w-full items-center justify-between gap-1 rounded-lg px-2 py-1 transition-all ${
                                     isSolo
                                       ? "bg-white shadow-xs ring-1 ring-slate-300 dark:bg-slate-800 dark:ring-slate-600"
                                       : isActive
                                         ? "bg-white/90 hover:bg-white dark:bg-slate-800/80 dark:hover:bg-slate-800"
-                                        : "opacity-55 hover:bg-white/60 hover:opacity-90 dark:hover:bg-slate-800/50"
+                                        : "opacity-65 hover:bg-white/60 hover:opacity-95 dark:hover:bg-slate-800/50"
                                   }`}
                                 >
-                                  <div className="flex min-w-0 items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onFocusStcpLine(line.id);
+                                      setMobileOpen(false);
+                                    }}
+                                    aria-pressed={isActive}
+                                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                                  >
                                     <span
                                       className="flex h-5.5 min-w-[2.25rem] shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-extrabold"
                                       style={{
@@ -1305,11 +1996,42 @@ export default function Sidebar({
                                     <span className="truncate text-[11px] font-medium text-slate-700 dark:text-slate-200">
                                       {line.terminals[0]} – {line.terminals[1]}
                                     </span>
+                                  </button>
+                                  <div className="flex shrink-0 items-center gap-0.5">
+                                    {isActive && (
+                                      <span className="font-mono text-[10px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
+                                        {count}
+                                      </span>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onToggleLineFavorite(
+                                          "stcp",
+                                          line.id,
+                                          line.name,
+                                          line.color,
+                                          line.textColor
+                                        );
+                                      }}
+                                      aria-label={
+                                        isFav
+                                          ? `Remover STCP ${line.id} dos favoritos`
+                                          : `Adicionar STCP ${line.id} aos favoritos`
+                                      }
+                                      className="flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-amber-50 hover:text-amber-500 dark:hover:bg-amber-950/50"
+                                    >
+                                      <Star
+                                        className={`h-3 w-3 ${
+                                          isFav
+                                            ? "fill-amber-400 text-amber-500"
+                                            : ""
+                                        }`}
+                                      />
+                                    </button>
                                   </div>
-                                  <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
-                                    {isActive ? count : ""}
-                                  </span>
-                                </button>
+                                </div>
                               );
                             })}
                           </div>
@@ -1429,26 +2151,32 @@ export default function Sidebar({
                               })
                               .map((line) => {
                               const isActive = visibleUnirLines.has(line.id);
+                              const isFav = favoriteLineIds.has(`unir:${line.id}`);
                               const isSolo =
                                 isActive && visibleUnirLines.size === 1;
                               const count = unirLineCounts[line.id] ?? 0;
                               const liveCount =
                                 unirLiveCountsByLine?.[line.id] ?? 0;
                               return (
-                                <button
+                                <div
                                   key={line.id}
-                                  type="button"
-                                  onClick={() => onFocusUnirLine(line.id)}
-                                  aria-pressed={isActive}
-                                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-all ${
+                                  className={`flex w-full items-center justify-between gap-1 rounded-lg px-2 py-1 transition-all ${
                                     isSolo
                                       ? "bg-white shadow-xs ring-1 ring-emerald-300 dark:bg-slate-800 dark:ring-emerald-600"
                                       : isActive
                                         ? "bg-white/90 hover:bg-white dark:bg-slate-800/80 dark:hover:bg-slate-800"
-                                        : "opacity-80 hover:bg-white/70 hover:opacity-100 dark:hover:bg-slate-800/50"
+                                        : "opacity-85 hover:bg-white/70 hover:opacity-100 dark:hover:bg-slate-800/50"
                                   }`}
                                 >
-                                  <div className="flex min-w-0 items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onFocusUnirLine(line.id);
+                                      setMobileOpen(false);
+                                    }}
+                                    aria-pressed={isActive}
+                                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                                  >
                                     <span
                                       className="flex h-5.5 min-w-[2.6rem] shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-extrabold"
                                       style={{
@@ -1465,21 +2193,50 @@ export default function Sidebar({
                                     <span className="truncate text-[11px] font-medium text-slate-700 dark:text-slate-200">
                                       {line.terminals[0]} – {line.terminals[1]}
                                     </span>
-                                  </div>
-                                  {liveCount > 0 ? (
-                                    <span
-                                      title={`${liveCount} autocarro(s) com GPS ao vivo`}
-                                      className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tabular-nums text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                                  </button>
+                                  <div className="flex shrink-0 items-center gap-0.5">
+                                    {liveCount > 0 ? (
+                                      <span
+                                        title={`${liveCount} autocarro(s) com GPS ao vivo`}
+                                        className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tabular-nums text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                                      >
+                                        <span className="h-1.5 w-1.5 rounded-full bg-[#009B77]" />
+                                        {isActive && count > liveCount ? count : liveCount}
+                                      </span>
+                                    ) : isActive ? (
+                                      <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
+                                        {count}
+                                      </span>
+                                    ) : null}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onToggleLineFavorite(
+                                          "unir",
+                                          line.id,
+                                          line.name,
+                                          line.color,
+                                          line.textColor
+                                        );
+                                      }}
+                                      aria-label={
+                                        isFav
+                                          ? `Remover UNIR ${line.id} dos favoritos`
+                                          : `Adicionar UNIR ${line.id} aos favoritos`
+                                      }
+                                      className="flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-amber-50 hover:text-amber-500 dark:hover:bg-amber-950/50"
                                     >
-                                      <span className="h-1.5 w-1.5 rounded-full bg-[#009B77]" />
-                                      {isActive && count > liveCount ? count : liveCount}
-                                    </span>
-                                  ) : (
-                                    <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
-                                      {isActive ? count : ""}
-                                    </span>
-                                  )}
-                                </button>
+                                      <Star
+                                        className={`h-3 w-3 ${
+                                          isFav
+                                            ? "fill-amber-400 text-amber-500"
+                                            : ""
+                                        }`}
+                                      />
+                                    </button>
+                                  </div>
+                                </div>
                               );
                             })
                           )}
@@ -1492,12 +2249,17 @@ export default function Sidebar({
               )}
             </div>
 
-            {mode === "stcp" && (
+            {!isFavTab && mode === "cp" && (
+              <div className="border-t border-black/5 bg-slate-50/75 px-3.5 py-2 text-[10px] leading-snug text-slate-500 dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-400">
+                Urbanos do Porto · GTFS oficial CP (por horário)
+              </div>
+            )}
+            {!isFavTab && mode === "stcp" && (
               <div className="border-t border-black/5 bg-slate-50/75 px-3.5 py-2 text-[10px] leading-snug text-slate-500 dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-400">
                 Percursos e paragens · GTFS oficial STCP (16-12-2026)
               </div>
             )}
-            {mode === "unir" && (
+            {!isFavTab && mode === "unir" && (
               <div className="border-t border-black/5 bg-slate-50/75 px-3.5 py-2 text-[10px] leading-snug text-slate-500 dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-400">
                 Rede UNIR (AMP) · 5 lotes · GTFS &amp; GPS TML GO Hub
               </div>

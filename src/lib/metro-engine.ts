@@ -47,10 +47,10 @@ export const PORTO_CENTER: { lng: number; lat: number; zoom: number } = {
   zoom: 12.9,
 };
 
-/** Navigable bounds covering the entire Área Metropolitana do Porto (including UNIR Lots 1–5) */
+/** Navigable bounds covering the entire Área Metropolitana do Porto + CP Urbanos (Aveiro, Braga, Guimarães, Marco) */
 export const AMP_MAX_BOUNDS: [[number, number], [number, number]] = [
-  [-8.95, 40.72],
-  [-8.05, 41.52],
+  [-9.05, 40.55],
+  [-7.95, 41.65],
 ];
 
 /** Alias kept for backwards compatibility */
@@ -330,7 +330,7 @@ export function getUpcomingDepartures(
   stationId: string,
   nowSec: number,
   visibleLines?: Set<LineId>,
-  maxPerDirection = 3,
+  maxPerDirection = 20,
   dayType?: ServiceDayType
 ): UpcomingDeparture[] {
   const nowNorm = normalizeDaySec(nowSec);
@@ -366,7 +366,7 @@ export function getUpcomingDepartures(
             etaSec: 0,
             status: "at_station",
           });
-        } else if (eta > 0 && eta <= 3600) {
+        } else if (eta > 0 && eta <= 59 * 60) {
           list.push({
             tripId: `${pattern.patternId}_${dIdx}`,
             lineId: pattern.lineId,

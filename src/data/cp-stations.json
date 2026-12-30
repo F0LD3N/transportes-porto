@@ -1,0 +1,842 @@
+[
+  {
+    "id": "cp_94_3046",
+    "name": "Aguas Santas - Palmilheira",
+    "lat": 41.201481,
+    "lng": -8.556726,
+    "lines": [
+      "BR",
+      "GU",
+      "MA"
+    ],
+    "isHub": true
+  },
+  {
+    "id": "cp_94_39057",
+    "name": "Aguda",
+    "lat": 41.051436,
+    "lng": -8.651448,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_29066",
+    "name": "Arentim",
+    "lat": 41.489736,
+    "lng": -8.509283,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_38216",
+    "name": "Avanca",
+    "lat": 40.808408,
+    "lng": -8.585423,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_38000",
+    "name": "Aveiro",
+    "lat": 40.643596,
+    "lng": -8.640708,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_29108",
+    "name": "Aveleda",
+    "lat": 41.519897,
+    "lng": -8.468564,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_5058",
+    "name": "Barrimau",
+    "lat": 41.38926,
+    "lng": -8.526184,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_29157",
+    "name": "Braga",
+    "lat": 41.548596,
+    "lng": -8.434372,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8334",
+    "name": "Bustelo",
+    "lat": 41.235262,
+    "lng": -8.276764,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8029",
+    "name": "Cabeda",
+    "lat": 41.220819,
+    "lng": -8.536744,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_38075",
+    "name": "Cacia",
+    "lat": 40.685404,
+    "lng": -8.597288,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8383",
+    "name": "Caide",
+    "lat": 41.252563,
+    "lng": -8.226802,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_38117",
+    "name": "Canelas",
+    "lat": 40.717196,
+    "lng": -8.564183,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_28100",
+    "name": "Canicos",
+    "lat": 41.363542,
+    "lng": -8.438757,
+    "lines": [
+      "GU"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_38356",
+    "name": "Carvalheira - Maceda",
+    "lat": 40.925515,
+    "lng": -8.626258,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8227",
+    "name": "Cete",
+    "lat": 41.172133,
+    "lng": -8.354265,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_39149",
+    "name": "Coimbroes",
+    "lat": 41.124429,
+    "lng": -8.633787,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_3004",
+    "name": "Contumil",
+    "lat": 41.168751,
+    "lng": -8.574839,
+    "lines": [
+      "BR",
+      "GU",
+      "MA"
+    ],
+    "isHub": true
+  },
+  {
+    "id": "cp_94_38372",
+    "name": "Cortegaca",
+    "lat": 40.941226,
+    "lng": -8.630521,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_29033",
+    "name": "Couto de Cambeses",
+    "lat": 41.481689,
+    "lng": -8.528806,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_28290",
+    "name": "Covas",
+    "lat": 41.420982,
+    "lng": -8.301478,
+    "lines": [
+      "GU"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_28209",
+    "name": "Cuca",
+    "lat": 41.375905,
+    "lng": -8.343208,
+    "lines": [
+      "GU"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_4002",
+    "name": "Ermesinde",
+    "lat": 41.217033,
+    "lng": -8.55425,
+    "lines": [
+      "BR",
+      "GU",
+      "MA"
+    ],
+    "isHub": true
+  },
+  {
+    "id": "cp_94_5033",
+    "name": "Esmeriz",
+    "lat": 41.379297,
+    "lng": -8.521287,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_38406",
+    "name": "Esmoriz",
+    "lat": 40.963412,
+    "lng": -8.635555,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_39008",
+    "name": "Espinho",
+    "lat": 41.006512,
+    "lng": -8.644478,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_38158",
+    "name": "Estarreja",
+    "lat": 40.7521,
+    "lng": -8.575839,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_5074",
+    "name": "Famalicao",
+    "lat": 41.404689,
+    "lng": -8.52962,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_29132",
+    "name": "Ferreiros",
+    "lat": 41.530609,
+    "lng": -8.441943,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_39081",
+    "name": "Francelos",
+    "lat": 41.082008,
+    "lng": -8.647315,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_39172",
+    "name": "General Torres",
+    "lat": 41.13338,
+    "lng": -8.60741,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_28159",
+    "name": "Giesteira",
+    "lat": 41.364541,
+    "lng": -8.388889,
+    "lines": [
+      "GU"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_39040",
+    "name": "Granja",
+    "lat": 41.039413,
+    "lng": -8.647449,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_24000",
+    "name": "Guimarães",
+    "lat": 41.435202,
+    "lng": -8.294278,
+    "lines": [
+      "GU"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8243",
+    "name": "Irivo",
+    "lat": 41.181219,
+    "lng": -8.342194,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_4036",
+    "name": "Leandro",
+    "lat": 41.242714,
+    "lng": -8.556439,
+    "lines": [
+      "BR",
+      "GU"
+    ],
+    "isHub": true
+  },
+  {
+    "id": "cp_94_8474",
+    "name": "Livracao",
+    "lat": 41.218182,
+    "lng": -8.157314,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_28191",
+    "name": "Lordelo",
+    "lat": 41.364505,
+    "lng": -8.365859,
+    "lines": [
+      "GU"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_5116",
+    "name": "Louro",
+    "lat": 41.436867,
+    "lng": -8.538069,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_5009",
+    "name": "Lousado",
+    "lat": 41.350997,
+    "lng": -8.52663,
+    "lines": [
+      "BR",
+      "GU"
+    ],
+    "isHub": true
+  },
+  {
+    "id": "cp_94_39123",
+    "name": "Madalena",
+    "lat": 41.111497,
+    "lng": -8.637747,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_9001",
+    "name": "Marco de Canaveses",
+    "lat": 41.181158,
+    "lng": -8.137,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_29116",
+    "name": "Mazagao",
+    "lat": 41.526885,
+    "lng": -8.458629,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8359",
+    "name": "Meinedo",
+    "lat": 41.248539,
+    "lng": -8.259355,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_39073",
+    "name": "Miramar",
+    "lat": 41.069051,
+    "lng": -8.648856,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_5108",
+    "name": "Mouquim",
+    "lat": 41.428871,
+    "lng": -8.522013,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_28266",
+    "name": "Nespereira",
+    "lat": 41.400618,
+    "lng": -8.318812,
+    "lines": [
+      "GU"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_6007",
+    "name": "Nine",
+    "lat": 41.455244,
+    "lng": -8.544418,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8250",
+    "name": "Oleiros",
+    "lat": 41.193691,
+    "lng": -8.337469,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8409",
+    "name": "Oliveira",
+    "lat": 41.256917,
+    "lng": -8.199851,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_38299",
+    "name": "Ovar",
+    "lat": 40.864184,
+    "lng": -8.616764,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8201",
+    "name": "Parada",
+    "lat": 41.160173,
+    "lng": -8.37193,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_38414",
+    "name": "Paramos",
+    "lat": 40.976306,
+    "lng": -8.637084,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8276",
+    "name": "Paredes",
+    "lat": 41.203637,
+    "lng": -8.324425,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8318",
+    "name": "Penafiel",
+    "lat": 41.21707,
+    "lng": -8.295793,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_28217",
+    "name": "Pereirinhas",
+    "lat": 41.377651,
+    "lng": -8.329624,
+    "lines": [
+      "GU"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_4101",
+    "name": "Portela",
+    "lat": 41.300865,
+    "lng": -8.548723,
+    "lines": [
+      "GU"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_2006",
+    "name": "Porto Campanhã",
+    "lat": 41.148769,
+    "lng": -8.585238,
+    "lines": [
+      "AV",
+      "BR",
+      "GU",
+      "MA"
+    ],
+    "isHub": true
+  },
+  {
+    "id": "cp_94_1008",
+    "name": "Porto São Bento",
+    "lat": 41.145512,
+    "lng": -8.609112,
+    "lines": [
+      "AV",
+      "BR",
+      "GU",
+      "MA"
+    ],
+    "isHub": true
+  },
+  {
+    "id": "cp_94_8177",
+    "name": "Recarei - Sobreira",
+    "lat": 41.154348,
+    "lng": -8.40026,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8441",
+    "name": "Recesinhos",
+    "lat": 41.233226,
+    "lng": -8.176028,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_3038",
+    "name": "Rio Tinto",
+    "lat": 41.184027,
+    "lng": -8.557531,
+    "lines": [
+      "BR",
+      "GU",
+      "MA"
+    ],
+    "isHub": true
+  },
+  {
+    "id": "cp_94_29074",
+    "name": "Ruilhe",
+    "lat": 41.497324,
+    "lng": -8.496649,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_38125",
+    "name": "Salreu",
+    "lat": 40.729892,
+    "lng": -8.565182,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_28068",
+    "name": "Santo Tirso",
+    "lat": 41.351863,
+    "lng": -8.474045,
+    "lines": [
+      "GU"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_4051",
+    "name": "Sao Frutuoso",
+    "lat": 41.258132,
+    "lng": -8.558286,
+    "lines": [
+      "BR",
+      "GU"
+    ],
+    "isHub": true
+  },
+  {
+    "id": "cp_94_8102",
+    "name": "Sao Martinho do Campo",
+    "lat": 41.170797,
+    "lng": -8.469006,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_4077",
+    "name": "São Romão",
+    "lat": 41.277856,
+    "lng": -8.553652,
+    "lines": [
+      "BR",
+      "GU"
+    ],
+    "isHub": true
+  },
+  {
+    "id": "cp_94_38422",
+    "name": "Silvalde",
+    "lat": 40.990428,
+    "lng": -8.640783,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8060",
+    "name": "Suzao",
+    "lat": 41.197713,
+    "lng": -8.504045,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_29090",
+    "name": "Tadim",
+    "lat": 41.508523,
+    "lng": -8.483802,
+    "lines": [
+      "BR"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8136",
+    "name": "Terronhas",
+    "lat": 41.163873,
+    "lng": -8.439239,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8151",
+    "name": "Trancoso",
+    "lat": 41.161314,
+    "lng": -8.420252,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_4010",
+    "name": "Travagem",
+    "lat": 41.228069,
+    "lng": -8.551808,
+    "lines": [
+      "BR",
+      "GU"
+    ],
+    "isHub": true
+  },
+  {
+    "id": "cp_94_4630",
+    "name": "Trofa",
+    "lat": 41.336133,
+    "lng": -8.547651,
+    "lines": [
+      "BR",
+      "GU"
+    ],
+    "isHub": true
+  },
+  {
+    "id": "cp_94_39115",
+    "name": "Valadares",
+    "lat": 41.099576,
+    "lng": -8.631907,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_38240",
+    "name": "Valega",
+    "lat": 40.834831,
+    "lng": -8.601907,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8086",
+    "name": "Valongo",
+    "lat": 41.189101,
+    "lng": -8.48793,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_28134",
+    "name": "Vila das Aves",
+    "lat": 41.356876,
+    "lng": -8.408203,
+    "lines": [
+      "GU"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_8433",
+    "name": "Vila Mea",
+    "lat": 41.245834,
+    "lng": -8.18462,
+    "lines": [
+      "MA"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_39164",
+    "name": "Vila Nova de Gaia - Devesas",
+    "lat": 41.130115,
+    "lng": -8.619577,
+    "lines": [
+      "AV"
+    ],
+    "isHub": false
+  },
+  {
+    "id": "cp_94_28233",
+    "name": "Vizela",
+    "lat": 41.376975,
+    "lng": -8.311456,
+    "lines": [
+      "GU"
+    ],
+    "isHub": false
+  }
+]

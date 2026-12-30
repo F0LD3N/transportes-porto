@@ -1,4 +1,4 @@
-export type TransitMode = "metro" | "stcp" | "unir";
+export type TransitMode = "metro" | "stcp" | "unir" | "cp";
 
 export type BusOperator = "stcp" | "unir";
 
@@ -112,6 +112,8 @@ export interface BusVehicle {
   segmentProgress: number;
   routeDistM?: number;
   source: BusDataSource;
+  observedAtMs?: number;
+  delayMin?: number;
 }
 
 export interface BusStopArrival {
@@ -120,4 +122,5 @@ export interface BusStopArrival {
   etaSec: number;
   etaLabel: string;
   isLive: boolean;
+  delayMin?: number;
 }

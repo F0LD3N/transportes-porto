@@ -14,6 +14,20 @@ export interface ServiceAlert {
 }
 
 const DISMISS_STORAGE_KEY = "transportes_porto_dismissed_alerts_v1";
+let cachedAlertsPromise: Promise<ServiceAlert[]> | null = null;
+
+function fetchAlertsOnce(): Promise<ServiceAlert[]> {
+  if (!cachedAlertsPromise) {
+    cachedAlertsPromise = fetch("/api/alerts")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data: unknown) => (Array.isArray(data) ? (data as ServiceAlert[]) : []))
+      .catch(() => {
+        cachedAlertsPromise = null;
+        return [];
+      });
+  }
+  return cachedAlertsPromise;
+}
 
 interface ServiceAlertBannerProps {
   mode: TransitMode;
@@ -27,24 +41,19 @@ export default function ServiceAlertBanner({ mode }: ServiceAlertBannerProps) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/alerts")
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data: ServiceAlert[]) => {
-        if (cancelled) return;
-        try {
-          const saved = sessionStorage.getItem(DISMISS_STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved) as string[];
-            if (Array.isArray(parsed)) setDismissedIds(new Set(parsed));
-          }
-        } catch {
-          // Ignore sessionStorage errors
+    fetchAlertsOnce().then((data) => {
+      if (cancelled) return;
+      try {
+        const saved = sessionStorage.getItem(DISMISS_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as string[];
+          if (Array.isArray(parsed)) setDismissedIds(new Set(parsed));
         }
-        if (Array.isArray(data)) setAlerts(data);
-      })
-      .catch(() => {
-        // Silent fallback: no banner
-      });
+      } catch {
+        // Ignore sessionStorage errors
+      }
+      setAlerts(data);
+    });
 
     return () => {
       cancelled = true;

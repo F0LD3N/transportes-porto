@@ -1,8 +1,10 @@
 "use client";
 
 import { MapPin, Navigation, X } from "lucide-react";
+import { cpLineMap } from "@/lib/cp-engine";
 import { formatDistance, lineMap } from "@/lib/metro-engine";
 import type { BusLine, TransitMode } from "@/types/bus";
+import type { CpLineId } from "@/types/cp";
 
 export interface NearbyCandidate {
   id: string;
@@ -31,7 +33,8 @@ export default function NearbyModal({
 }: NearbyModalProps) {
   if (candidates.length === 0) return null;
 
-  const fallbackColor = mode === "unir" ? "#009B77" : "#0072CE";
+  const fallbackColor =
+    mode === "cp" ? "#006A4E" : mode === "unir" ? "#009B77" : "#0072CE";
 
   return (
     <div
@@ -60,9 +63,11 @@ export default function NearbyModal({
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {mode === "metro"
                   ? "Estações próximas"
-                  : mode === "unir"
-                    ? "Paragens UNIR próximas"
-                    : "Paragens STCP próximas"}
+                  : mode === "cp"
+                    ? "Estações CP próximas"
+                    : mode === "unir"
+                      ? "Paragens UNIR próximas"
+                      : "Paragens STCP próximas"}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Encontrámos várias opções perto de si
@@ -108,11 +113,15 @@ export default function NearbyModal({
                     const bg =
                       mode === "metro"
                         ? lineMap.get(lid as "A")?.color ?? "#0072CE"
-                        : busLineMap?.get(lid)?.color ?? fallbackColor;
+                        : mode === "cp"
+                          ? cpLineMap.get(lid as CpLineId)?.color ?? "#006A4E"
+                          : busLineMap?.get(lid)?.color ?? fallbackColor;
                     const fg =
                       mode === "metro"
                         ? lineMap.get(lid as "A")?.textColor ?? "#FFFFFF"
-                        : busLineMap?.get(lid)?.textColor ?? "#FFFFFF";
+                        : mode === "cp"
+                          ? cpLineMap.get(lid as CpLineId)?.textColor ?? "#FFFFFF"
+                          : busLineMap?.get(lid)?.textColor ?? "#FFFFFF";
                     return (
                       <span
                         key={lid}

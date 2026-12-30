@@ -5,15 +5,25 @@ import { lineMap, PORTO_CENTER } from "@/lib/metro-engine";
 import { createMetroTrainFactory } from "@/lib/metro-3d-model";
 import { createStcpBusFactory } from "@/lib/stcp-3d-model";
 import type { BusNetwork } from "@/lib/bus-engine";
+import { ALL_CP_LINE_IDS, type ActiveCpTrain, type CpLineId } from "@/types/cp";
+import { cpLineMap } from "@/lib/cp-engine";
 import { ALL_LINE_IDS, type ActiveTrain, type LineId } from "@/types/metro";
-import type { BusVehicle, TransitMode } from "@/types/bus";
+import type { BusVehicle } from "@/types/bus";
 import type { StcpGroupId } from "@/types/stcp";
 import type { UnirGroupId } from "@/types/unir";
 
+export interface NetworkVisibility {
+  metro: boolean;
+  stcp: boolean;
+  unir: boolean;
+  cp: boolean;
+}
+
 export interface Transit3DLayerState {
-  getMode: () => TransitMode;
+  getNetworkVisibility: () => NetworkVisibility;
   getTheme: () => "light" | "dark";
   getActiveTrains: () => ActiveTrain[];
+  getActiveCpTrains: () => ActiveCpTrain[];
   getActiveStcpVehicles: () => BusVehicle[];
   getActiveUnirVehicles: () => BusVehicle[];
   getStcpNetwork: () => BusNetwork<StcpGroupId> | null;
@@ -44,6 +54,7 @@ export function createTransit3DLayer(
   let trainFactory: ReturnType<typeof createMetroTrainFactory> | null = null;
   let busFactory: ReturnType<typeof createStcpBusFactory> | null = null;
   let metroGroup: THREE.Group | null = null;
+  let cpGroup: THREE.Group | null = null;
   let stcpGroup: THREE.Group | null = null;
   let unirGroup: THREE.Group | null = null;
   let ambientLight: THREE.AmbientLight | null = null;
@@ -53,6 +64,8 @@ export function createTransit3DLayer(
   const projMatrix = new THREE.Matrix4();
   const trainPools = new Map<LineId, THREE.Group[]>();
   const trainUsed = new Map<LineId, number>();
+  const cpPools = new Map<CpLineId, THREE.Group[]>();
+  const cpUsed = new Map<CpLineId, number>();
   const stcpPools = new Map<string, THREE.Group[]>();
   const stcpUsed = new Map<string, number>();
   const unirPools = new Map<string, THREE.Group[]>();
@@ -61,6 +74,10 @@ export function createTransit3DLayer(
   for (const id of ALL_LINE_IDS) {
     trainPools.set(id, []);
     trainUsed.set(id, 0);
+  }
+  for (const id of ALL_CP_LINE_IDS) {
+    cpPools.set(id, []);
+    cpUsed.set(id, 0);
   }
 
   const renderBusPool = (
@@ -128,6 +145,10 @@ export function createTransit3DLayer(
       metroGroup.name = "metro";
       scene.add(metroGroup);
 
+      cpGroup = new THREE.Group();
+      cpGroup.name = "cp";
+      scene.add(cpGroup);
+
       stcpGroup = new THREE.Group();
       stcpGroup.name = "stcp";
       scene.add(stcpGroup);
@@ -170,6 +191,7 @@ export function createTransit3DLayer(
         !trainFactory ||
         !busFactory ||
         !metroGroup ||
+        !cpGroup ||
         !stcpGroup ||
         !unirGroup ||
         !mapInstance
@@ -191,13 +213,14 @@ export function createTransit3DLayer(
       camera.projectionMatrix.copy(projMatrix).multiply(originMatrix);
 
       const zoom = mapInstance.getZoom();
-      const mode = state.getMode();
+      const vis = state.getNetworkVisibility();
 
-      if (mode === "metro") {
-        metroGroup.visible = true;
-        stcpGroup.visible = false;
-        unirGroup.visible = false;
+      metroGroup.visible = vis.metro;
+      cpGroup.visible = vis.cp;
+      stcpGroup.visible = vis.stcp;
+      unirGroup.visible = vis.unir;
 
+      if (vis.metro) {
         for (const id of ALL_LINE_IDS) trainUsed.set(id, 0);
 
         const visualScale = Math.max(
@@ -244,11 +267,58 @@ export function createTransit3DLayer(
             pool[j].visible = false;
           }
         }
-      } else if (mode === "stcp") {
-        metroGroup.visible = false;
-        stcpGroup.visible = true;
-        unirGroup.visible = false;
+      }
 
+      if (vis.cp) {
+        for (const id of ALL_CP_LINE_IDS) cpUsed.set(id, 0);
+
+        const cpScale = Math.max(
+          3.8,
+          Math.min(11.5, Math.pow(2, (15.4 - zoom) * 0.48) * 2.2)
+        );
+
+        const trains = state.getActiveCpTrains();
+        for (let i = 0; i < trains.length; i++) {
+          const tr = trains[i];
+          const pool = cpPools.get(tr.lineId);
+          if (!pool) continue;
+
+          const idx = cpUsed.get(tr.lineId) ?? 0;
+          cpUsed.set(tr.lineId, idx + 1);
+
+          let mesh = pool[idx];
+          if (!mesh) {
+            const color = cpLineMap.get(tr.lineId)?.color ?? "#006A4E";
+            mesh = trainFactory.createTrainMesh(`cp_${tr.lineId}`, color);
+            pool.push(mesh);
+            cpGroup.add(mesh);
+          }
+
+          const mc = maplibregl.MercatorCoordinate.fromLngLat(
+            [tr.lng, tr.lat],
+            0
+          );
+          mesh.position.set(
+            (mc.x - origin.x) / meterScale,
+            0,
+            (mc.y - origin.y) / meterScale
+          );
+          mesh.rotation.y = -(tr.bearing * Math.PI) / 180;
+          mesh.scale.setScalar(cpScale);
+          mesh.visible = true;
+        }
+
+        for (const id of ALL_CP_LINE_IDS) {
+          const pool = cpPools.get(id);
+          const used = cpUsed.get(id) ?? 0;
+          if (!pool) continue;
+          for (let j = used; j < pool.length; j++) {
+            pool[j].visible = false;
+          }
+        }
+      }
+
+      if (vis.stcp) {
         const busScale = Math.max(
           3.6,
           Math.min(9.2, Math.pow(2, (15.5 - zoom) * 0.45) * 2.1)
@@ -263,11 +333,9 @@ export function createTransit3DLayer(
           busScale,
           busFactory
         );
-      } else {
-        metroGroup.visible = false;
-        stcpGroup.visible = false;
-        unirGroup.visible = true;
+      }
 
+      if (vis.unir) {
         const busScale = Math.max(
           3.6,
           Math.min(9.2, Math.pow(2, (15.5 - zoom) * 0.45) * 2.1)
@@ -305,6 +373,7 @@ export function createTransit3DLayer(
       scene = null;
       camera = null;
       metroGroup = null;
+      cpGroup = null;
       stcpGroup = null;
       unirGroup = null;
       ambientLight = null;

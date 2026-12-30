@@ -4,7 +4,7 @@ import type { BusVehiclesApiResponse } from "@/types/bus";
 
 const FIWARE_URL =
   "https://broker.fiware.urbanplatform.portodigital.pt/v2/entities?type=Vehicle&limit=500";
-const CACHE_TTL_MS = 10_000;
+const CACHE_TTL_MS = 4_000;
 const STALE_FALLBACK_MAX_AGE_MS = 60_000;
 const ERROR_CACHE_TTL_MS = 5_000;
 const FETCH_TIMEOUT_MS = 5_000;
@@ -24,7 +24,7 @@ export async function GET() {
   if (memoryCache && memoryCache.expiresAt > now) {
     return NextResponse.json(memoryCache.payload, {
       headers: {
-        "Cache-Control": "public, s-maxage=10, stale-while-revalidate=5",
+        "Cache-Control": "public, s-maxage=4, stale-while-revalidate=2",
       },
     });
   }
@@ -60,7 +60,7 @@ export async function GET() {
 
       return NextResponse.json(payload, {
         headers: {
-          "Cache-Control": "public, s-maxage=10, stale-while-revalidate=5",
+          "Cache-Control": "public, s-maxage=4, stale-while-revalidate=2",
         },
       });
     }

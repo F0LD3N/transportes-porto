@@ -45,6 +45,14 @@ export interface BusLineWithSearch<G extends string = string> {
   normTerminals: string;
 }
 
+export interface PreviousVehicleSnapshot {
+  lat: number;
+  lng: number;
+  routeDistM?: number;
+  direction?: 0 | 1;
+  lineId?: string;
+}
+
 export interface BusNetwork<G extends string = string> {
   operator: BusOperator;
   lines: BusLine<G>[];
@@ -60,11 +68,13 @@ export interface BusNetwork<G extends string = string> {
     rawVehicles: RawLiveBusVehicle[],
     visibleLines?: Set<string>,
     elapsedSincePollSec?: number,
-    prevPositions?: Map<string, { lat: number; lng: number }>
+    prevPositions?: Map<string, PreviousVehicleSnapshot>,
+    nowSec?: number
   ) => BusVehicle[];
   computeStopArrivals: (
     stop: BusStopWithLines,
-    activeVehicles: BusVehicle[]
+    activeVehicles: BusVehicle[],
+    nowSec?: number
   ) => BusStopArrival[];
   getLineBounds: (lineId: string) => [[number, number], [number, number]] | null;
   getVehicleUpcomingStops: (
@@ -233,6 +243,55 @@ function buildDirection<G extends string>(
     serviceWindowSec: line.serviceWindowSec ?? defaultWindow,
     departuresSec,
   };
+}
+
+function estimateScheduleDelayMin(
+  dir: PrecomputedBusDirection,
+  headwayMin: number,
+  stopIdx: number,
+  nowSec: number,
+  liveEtaSec: number
+): number | undefined {
+  const arrOffset = dir.arrivalOffsetsSec[stopIdx];
+  if (typeof arrOffset !== "number") return undefined;
+
+  let departures: number[];
+  if (dir.departuresSec && dir.departuresSec.length > 0) {
+    departures = dir.departuresSec;
+  } else {
+    const headwaySec = Math.max(300, headwayMin * 60);
+    const phase = dir.direction === 1 ? Math.round(headwaySec / 2) : 0;
+    const [winStart, winEnd] = dir.serviceWindowSec;
+    departures = [];
+    for (let dep = phase; dep < DAY_SEC; dep += headwaySec) {
+      if (isInServiceWindow(dep, winStart, winEnd)) {
+        departures.push(dep);
+      }
+    }
+  }
+  if (departures.length === 0) return undefined;
+
+  const liveArrSec = normalizeDaySec(nowSec + liveEtaSec);
+  let bestAbs = Infinity;
+  let bestSignedDelay = 0;
+
+  for (const dayOffset of [-DAY_SEC, 0, DAY_SEC]) {
+    for (let i = 0; i < departures.length; i++) {
+      const schedArr = departures[i] + dayOffset + arrOffset;
+      const signed = liveArrSec - schedArr;
+      const abs = Math.abs(signed);
+      if (abs < bestAbs) {
+        bestAbs = abs;
+        bestSignedDelay = signed;
+      }
+    }
+  }
+
+  // Only surface meaningful delays (≥ 3 min late and ≤ 45 min to avoid wrong-trip matches)
+  if (bestSignedDelay >= 180 && bestSignedDelay <= 45 * 60) {
+    return Math.round(bestSignedDelay / 60);
+  }
+  return undefined;
 }
 
 export function createBusNetwork<G extends string>(
@@ -437,11 +496,13 @@ export function createBusNetwork<G extends string>(
     rawVehicles: RawLiveBusVehicle[],
     visibleLines?: Set<string>,
     elapsedSincePollSec = 0,
-    prevPositions?: Map<string, { lat: number; lng: number }>
+    prevPositions?: Map<string, PreviousVehicleSnapshot>,
+    nowSec?: number
   ): BusVehicle[] => {
     if (visibleLines && visibleLines.size === 0) return [];
     const mapped: BusVehicle[] = [];
-    const dtSec = Math.max(0, Math.min(12, elapsedSincePollSec));
+    // Keep dead-reckoning bounded so delayed GPS never overshoots and rubber-bands backward
+    const dtSec = Math.max(0, Math.min(3.5, elapsedSincePollSec));
 
     for (const raw of rawVehicles) {
       if (visibleLines && !visibleLines.has(raw.lineId)) continue;
@@ -454,13 +515,32 @@ export function createBusNetwork<G extends string>(
       const lastIdx = dir.stops.length - 1;
       const maxSpeedMs = operator === "unir" ? 22 : 11.5;
       const moveSpeed =
-        raw.speedMs > 0.4 ? Math.min(raw.speedMs, maxSpeedMs) : 0;
+        raw.speedMs > 0.6 ? Math.min(raw.speedMs, maxSpeedMs) : 0;
 
-      // Snap GPS position onto directional polyline to follow curves & compute true routeDistM
+      const prev = prevPositions?.get(raw.id);
+      const sameRoutePrev =
+        prev &&
+        typeof prev.routeDistM === "number" &&
+        (prev.lineId === undefined || prev.lineId === raw.lineId) &&
+        (prev.direction === undefined || prev.direction === raw.direction)
+          ? prev
+          : undefined;
+
+      // Snap GPS position onto directional polyline with local window & heading awareness
       const proj = projectPointOntoPolyline(
         dir.fullPolyline,
         raw.lng,
-        raw.lat
+        raw.lat,
+        sameRoutePrev
+          ? {
+              hintDistM: sameRoutePrev.routeDistM,
+              maxBackM: 40,
+              maxForwardM: 450,
+              headingDeg: raw.speedMs > 0.8 ? raw.bearing : undefined,
+            }
+          : raw.speedMs > 0.8
+            ? { headingDeg: raw.bearing }
+            : undefined
       );
 
       let lat = raw.lat;
@@ -469,9 +549,20 @@ export function createBusNetwork<G extends string>(
       let routeDistM = proj.distM;
 
       if (proj.crossTrackM <= 180) {
+        let baseDistM = proj.distM;
+        // Monotonic snap-to-route: prevent small GPS jitter (< 120m) from pulling vehicle backward
+        if (
+          sameRoutePrev &&
+          typeof sameRoutePrev.routeDistM === "number" &&
+          proj.crossTrackM <= 120 &&
+          baseDistM < sameRoutePrev.routeDistM &&
+          sameRoutePrev.routeDistM - baseDistM < 120
+        ) {
+          baseDistM = sameRoutePrev.routeDistM;
+        }
         const advDist = Math.min(
           dir.fullPolyline.totalDist,
-          proj.distM + moveSpeed * dtSec
+          baseDistM + moveSpeed * dtSec
         );
         const snapped = interpolatePolylineAtDist(dir.fullPolyline, advDist);
         lat = snapped.lat;
@@ -479,21 +570,19 @@ export function createBusNetwork<G extends string>(
         bearing = snapped.bearing;
         routeDistM = advDist;
       } else if (dtSec > 0 && moveSpeed > 0) {
-        // Off-route fallback: short straight dead-reckoning capped at 6s
-        const shortDt = Math.min(6, dtSec);
-        const distAdv = moveSpeed * shortDt;
+        // Off-route fallback: short straight dead-reckoning capped at 3.5s
+        const distAdv = moveSpeed * dtSec;
         const rad = toRad(raw.bearing);
         lat += (Math.cos(rad) * distAdv) / 111_320;
         lng +=
           (Math.sin(rad) * distAdv) / (111_320 * Math.cos(toRad(raw.lat)));
       }
 
-      // Smooth blend from previous polled position during the first 1.2s after a poll
-      const prev = prevPositions?.get(raw.id);
-      if (prev && dtSec < 1.2) {
+      // Smooth blend from previous validated position during the first 1.5s after a poll
+      if (prev && dtSec < 1.5) {
         const driftM = haversineMeters(prev.lng, prev.lat, lng, lat);
         if (driftM < 350) {
-          const u = dtSec / 1.2;
+          const u = dtSec / 1.5;
           const ease = 1 - (1 - u) ** 3;
           lat = prev.lat + (lat - prev.lat) * ease;
           lng = prev.lng + (lng - prev.lng) * ease;
@@ -533,6 +622,12 @@ export function createBusNetwork<G extends string>(
         ? 10
         : Math.max(5, Math.round(distToTo / speedEst));
 
+      const parsedObserved = raw.observedAt ? Date.parse(raw.observedAt) : NaN;
+      const delayMin =
+        nowSec !== undefined
+          ? estimateScheduleDelayMin(dir, line.headwayMin, toIdx, nowSec, etaSec)
+          : undefined;
+
       mapped.push({
         id: raw.id,
         operator,
@@ -558,6 +653,8 @@ export function createBusNetwork<G extends string>(
           : segProgress,
         routeDistM,
         source: "live_gps",
+        observedAtMs: Number.isNaN(parsedObserved) ? undefined : parsedObserved,
+        delayMin,
       });
     }
 
@@ -566,7 +663,8 @@ export function createBusNetwork<G extends string>(
 
   const computeStopArrivals = (
     stop: BusStopWithLines,
-    activeVehicles: BusVehicle[]
+    activeVehicles: BusVehicle[],
+    nowSec?: number
   ): BusStopArrival[] => {
     const arrivals: BusStopArrival[] = [];
 
@@ -597,6 +695,8 @@ export function createBusNetwork<G extends string>(
 
       // Estimate remaining ETA using route distance at urban Porto avg (~21 km/h = 5.8 m/s)
       const etaSec = isAtStop ? 0 : Math.max(20, Math.round(distAlongRoute / 5.8));
+      // Limit stop arrivals window to 59 minutes max
+      if (etaSec > 59 * 60) continue;
       let etaLabel: string;
       if (isAtStop) {
         etaLabel = "Na paragem";
@@ -606,12 +706,23 @@ export function createBusNetwork<G extends string>(
         etaLabel = `${Math.round(etaSec / 60)} min`;
       }
 
+      const line = lineMap.get(v.lineId);
+      const isLive = v.source === "live_gps";
+      const delayMin =
+        isLive && line && nowSec !== undefined
+          ? estimateScheduleDelayMin(dir, line.headwayMin, stopIdx, nowSec, etaSec) ??
+            v.delayMin
+          : isLive
+            ? v.delayMin
+            : undefined;
+
       arrivals.push({
         vehicle: v,
         distanceM: isAtStop ? 0 : distAlongRoute,
         etaSec,
         etaLabel,
-        isLive: v.source === "live_gps",
+        isLive,
+        delayMin,
       });
     }
 

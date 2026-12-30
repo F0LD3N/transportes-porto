@@ -16,6 +16,12 @@ import {
   computeActiveTrains,
   getUpcomingDepartures,
 } from "@/lib/metro-engine";
+import {
+  computeActiveCpTrains,
+  cpLineMap,
+  cpLines,
+  cpStationMap,
+} from "@/lib/cp-engine";
 import { parseFiwareEntities } from "@/lib/fiware-parser";
 import { parseUnirGtfsRt } from "@/lib/gtfs-rt-parser";
 import type { CompactBusDataset } from "@/types/bus";
@@ -403,5 +409,343 @@ describe("parseUnirGtfsRt", () => {
     assert.ok(Math.abs(parsed[0].lat - 41.1873) < 0.001);
     assert.ok(Math.abs(parsed[0].lng - -8.4948) < 0.001);
     assert.equal(parsed[0].observedAt, new Date(liveTs * 1000).toISOString());
+  });
+});
+
+describe("official Metro GTFS coordinates & curves", () => {
+  it("places Line F east stations curving south from Baguim to Fânzeres and Line D Gaia stations accurately", async () => {
+    const { stationMap, lineMap } = await import("@/lib/metro-engine");
+    const baguim = stationMap.get("baguim")!;
+    const carreira = stationMap.get("carreira")!;
+    const vendaNova = stationMap.get("venda_nova")!;
+    const fanzeres = stationMap.get("fanzeres")!;
+    assert.ok(baguim && carreira && vendaNova && fanzeres);
+    // Curves southward after Baguim
+    assert.ok(carreira.lat < baguim.lat);
+    assert.ok(vendaNova.lat < carreira.lat);
+    assert.ok(fanzeres.lat < vendaNova.lat);
+    // Official GTFS longitude (not displaced east toward Valongo)
+    assert.ok(fanzeres.lng < -8.53 && fanzeres.lng > -8.56);
+
+    const hss = stationMap.get("hospital_santos_silva")!;
+    const vilaEste = stationMap.get("vila_este")!;
+    assert.ok(hss && vilaEste);
+    assert.ok(vilaEste.lat < 41.102 && vilaEste.lat > 41.095);
+    assert.ok(hss.lat < 41.11 && hss.lat > 41.102);
+
+    // Smooth shapes contain interpolated points beyond raw station count
+    const lineF = lineMap.get("F")!;
+    assert.ok(lineF.shape.length > lineF.stationIds.length * 4);
+  });
+});
+
+describe("monotonic snap-to-route & 59 min arrivals", () => {
+  it("prevents small backward GPS jitter from pulling a bus backward", () => {
+    const dataset: CompactBusDataset<"lote1"> = {
+      version: 2,
+      stops: [
+        { id: "s1", code: "A1", name: "Origem", lat: 41.15, lng: -8.62 },
+        { id: "s2", code: "A2", name: "Destino", lat: 41.15, lng: -8.6 },
+      ],
+      lines: [
+        {
+          id: "5001",
+          groupId: "lote1",
+          name: "Origem – Destino",
+          color: "#009B77",
+          textColor: "#FFFFFF",
+          terminals: ["Origem", "Destino"],
+          headwayMin: 20,
+          stopIds: ["s1", "s2"],
+          shape: [
+            [-8.62, 41.15],
+            [-8.61, 41.15],
+            [-8.6, 41.15],
+          ],
+          departuresOutSec: [8 * 3600],
+        },
+      ],
+    };
+    const net = createBusNetwork("stcp", dataset);
+    const first = net.mapLiveVehicles(
+      [
+        {
+          id: "v1",
+          fleetId: "1",
+          lineId: "5001",
+          direction: 0,
+          lat: 41.15,
+          lng: -8.61,
+          bearing: 90,
+          speedMs: 5,
+        },
+      ],
+      new Set(["5001"]),
+      0
+    )[0];
+    const prev = new Map([
+      [
+        "v1",
+        {
+          lat: first.lat,
+          lng: first.lng,
+          routeDistM: first.routeDistM,
+          direction: first.direction,
+          lineId: first.lineId,
+        },
+      ],
+    ]);
+    // 25m backward GPS jitter
+    const jittered = net.mapLiveVehicles(
+      [
+        {
+          id: "v1",
+          fleetId: "1",
+          lineId: "5001",
+          direction: 0,
+          lat: 41.15,
+          lng: -8.6103,
+          bearing: 90,
+          speedMs: 5,
+        },
+      ],
+      new Set(["5001"]),
+      0,
+      prev
+    )[0];
+    assert.ok((jittered.routeDistM ?? 0) >= (first.routeDistM ?? 0));
+  });
+
+  it("caps Metro upcoming departures at 59 minutes", () => {
+    const deps = getUpcomingDepartures("trindade", 9 * 3600, undefined, 20, "weekday");
+    assert.ok(deps.length > 0);
+    assert.ok(deps.every((d) => d.etaSec <= 59 * 60));
+  });
+});
+
+describe("CP Urbanos do Porto engine", () => {
+  it("loads all 4 Urbanos lines with official GTFS stations, active trains, and 59-min departures", async () => {
+    const {
+      cpLines,
+      cpStations,
+      computeActiveCpTrains,
+      getCpUpcomingDepartures,
+    } = await import("@/lib/cp-engine");
+    assert.deepEqual(
+      cpLines.map((l) => l.id).sort(),
+      ["AV", "BR", "GU", "MA"]
+    );
+    assert.ok(cpStations.length > 60);
+    for (const l of cpLines) {
+      assert.ok(l.shape.length > l.stationIds.length * 4);
+    }
+
+    const active = computeActiveCpTrains(9 * 3600, undefined, "weekday");
+    assert.ok(active.length > 0, "expected active CP trains at 09:00 weekday");
+
+    const saoBentoDeps = getCpUpcomingDepartures(
+      "cp_94_1008",
+      9 * 3600,
+      undefined,
+      20,
+      "weekday"
+    );
+    assert.ok(saoBentoDeps.length > 0, "expected upcoming departures from Porto São Bento");
+    assert.ok(saoBentoDeps.every((d) => d.etaSec <= 59 * 60));
+  });
+});
+
+describe("CP IP delay parser & STCP/UNIR GPS vs GTFS delay detection", () => {
+  it("maps CP GTFS station IDs to IP 7-digit codes and parses observations", async () => {
+    const {
+      cpStationIdToIpCode,
+      parseIpObservations,
+      parseIpDeparturesPayload,
+    } = await import("@/lib/cp-ip");
+    assert.equal(cpStationIdToIpCode("cp_94_1008"), "9401008");
+    assert.equal(cpStationIdToIpCode("cp_94_38000"), "9438000");
+    assert.equal(cpStationIdToIpCode("invalid"), null);
+
+    assert.deepEqual(parseIpObservations("Circula com atraso de 5 min."), {
+      delayMin: 5,
+      cancelled: false,
+    });
+    assert.deepEqual(parseIpObservations("SUPRIMIDO"), {
+      delayMin: 0,
+      cancelled: true,
+    });
+
+    const items = parseIpDeparturesPayload({
+      response: [
+        {
+          TipoMovimento: 2,
+          NodesComboioTabelsPartidasChegadas: [
+            {
+              NComboio1: "15201",
+              DataHoraPartidaChegada_PL: "14:25",
+              NomeEstacaoDestino: "AVEIRO",
+              Observacoes: "Circula com atraso de 7 min.",
+              TipoServico: "URBANO",
+            },
+          ],
+        },
+      ],
+    });
+    assert.equal(items.length, 1);
+    assert.equal(items[0].delayMin, 7);
+    assert.equal(items[0].cancelled, false);
+  });
+
+  it("detects ≥ 3 min GPS vs GTFS delays and ignores smaller noise", () => {
+    const dataset: CompactBusDataset<"lote1"> = {
+      version: 2,
+      stops: [
+        { id: "s1", code: "A1", name: "Origem", lat: 41.15, lng: -8.62 },
+        { id: "s2", code: "A2", name: "Destino", lat: 41.15, lng: -8.6 },
+      ],
+      lines: [
+        {
+          id: "205",
+          groupId: "lote1",
+          name: "Origem – Destino",
+          color: "#0072CE",
+          textColor: "#FFFFFF",
+          terminals: ["Origem", "Destino"],
+          headwayMin: 30,
+          stopIds: ["s1", "s2"],
+          shape: [
+            [-8.62, 41.15],
+            [-8.6, 41.15],
+          ],
+          departuresOutSec: [8 * 3600],
+        },
+      ],
+    };
+    const net = createBusNetwork("stcp", dataset);
+    // Bus is right next to s2 (0m left) 5 min after scheduled arrival at s2
+    const dir = net.getDirection("205", 0)!;
+    const schedArrS2 = 8 * 3600 + dir.arrivalOffsetsSec[1];
+
+    const lateVeh = net.mapLiveVehicles(
+      [
+        {
+          id: "b1",
+          fleetId: "1",
+          lineId: "205",
+          direction: 0,
+          lat: 41.15,
+          lng: -8.6001,
+          bearing: 90,
+          speedMs: 5,
+        },
+      ],
+      new Set(["205"]),
+      0,
+      undefined,
+      schedArrS2 + 5 * 60
+    )[0];
+    assert.ok(lateVeh.delayMin !== undefined && lateVeh.delayMin >= 4);
+
+    const onTimeVeh = net.mapLiveVehicles(
+      [
+        {
+          id: "b2",
+          fleetId: "2",
+          lineId: "205",
+          direction: 0,
+          lat: 41.15,
+          lng: -8.6001,
+          bearing: 90,
+          speedMs: 5,
+        },
+      ],
+      new Set(["205"]),
+      0,
+      undefined,
+      schedArrS2 + 60
+    )[0];
+    assert.equal(onTimeVeh.delayMin, undefined);
+  });
+});
+
+describe("CP real railway geometry & engine", () => {
+  it("contains all 4 Urbanos do Porto lines with dense OSM railway shapes", () => {
+    for (const id of ["AV", "BR", "GU", "MA"] as const) {
+      const line = cpLineMap.get(id);
+      assert.ok(line, `missing CP line ${id}`);
+      assert.ok(line.shape.length > 100, `expected >100 pts on ${id}, got ${line.shape.length}`);
+    }
+    assert.equal(cpLines.length, 4);
+  });
+
+  it("routes São Bento <-> Campanhã along the southern Fontainhas curve", () => {
+    const av = cpLineMap.get("AV")!;
+    const sb = cpStationMap.get("cp_94_1008")!;
+    const cp = cpStationMap.get("cp_94_2006")!;
+    const sbIdx = av.shape.findIndex(
+      ([lng, lat]) => haversineMeters(lng, lat, sb.lng, sb.lat) < 2
+    );
+    const cpIdx = av.shape.findIndex(
+      ([lng, lat]) => haversineMeters(lng, lat, cp.lng, cp.lat) < 2
+    );
+    assert.ok(sbIdx >= 0 && cpIdx > sbIdx, "expected ordered São Bento -> Campanhã vertices");
+
+    const seg = av.shape.slice(sbIdx, cpIdx + 1);
+    const segBuilt = buildSegment(seg);
+    const straightM = haversineMeters(sb.lng, sb.lat, cp.lng, cp.lat);
+    assert.ok(
+      segBuilt.totalDist > straightM * 1.15,
+      `expected curved tunnel length > 1.15x straight (${segBuilt.totalDist.toFixed(0)}m vs ${straightM.toFixed(0)}m)`
+    );
+    assert.ok(
+      seg.some(([, lat]) => lat < 41.1435),
+      "expected São Bento <-> Campanhã shape to dip south along Fontainhas (lat < 41.1435)"
+    );
+  });
+
+  it("crosses the Douro via Ponte de São João between Campanhã and General Torres", () => {
+    const av = cpLineMap.get("AV")!;
+    const cp = cpStationMap.get("cp_94_2006")!;
+    const gt = cpStationMap.get("cp_94_39172")!;
+    const cpIdx = av.shape.findIndex(
+      ([lng, lat]) => haversineMeters(lng, lat, cp.lng, cp.lat) < 2
+    );
+    const gtIdx = av.shape.findIndex(
+      ([lng, lat]) => haversineMeters(lng, lat, gt.lng, gt.lat) < 2
+    );
+    assert.ok(cpIdx >= 0 && gtIdx > cpIdx, "expected ordered Campanhã -> General Torres vertices");
+
+    const seg = av.shape.slice(cpIdx, gtIdx + 1);
+    assert.ok(
+      seg.some(
+        ([lng, lat]) => lat >= 41.137 && lat <= 41.142 && lng >= -8.6 && lng <= -8.593
+      ),
+      "expected Campanhã <-> General Torres segment to cross Ponte de São João"
+    );
+  });
+
+  it("keeps every CP station within 15m of its line shape", () => {
+    for (const line of cpLines) {
+      const seg = buildSegment(line.shape);
+      for (const sid of line.stationIds) {
+        const st = cpStationMap.get(sid);
+        assert.ok(st, `missing station ${sid}`);
+        const proj = projectPointOntoPolyline(seg, st.lng, st.lat);
+        assert.ok(
+          proj.crossTrackM < 15,
+          `expected ${line.id} ${sid} (${st.name}) < 15m from shape, got ${proj.crossTrackM.toFixed(2)}m`
+        );
+      }
+    }
+  });
+
+  it("computes active CP trains with finite coordinates and bearings on the new shapes", () => {
+    const active = computeActiveCpTrains(9 * 3600, undefined, "weekday");
+    assert.ok(active.length > 0, "expected active CP trains at 09:00 weekday");
+    for (const train of active) {
+      assert.ok(Number.isFinite(train.lat), `invalid lat on ${train.tripId}`);
+      assert.ok(Number.isFinite(train.lng), `invalid lng on ${train.tripId}`);
+      assert.ok(Number.isFinite(train.bearing), `invalid bearing on ${train.tripId}`);
+    }
   });
 });

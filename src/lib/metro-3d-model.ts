@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import type { LineId } from "@/types/metro";
 
 /**
  * Reusable Three.js factory for Metro do Porto articulated 3D trains
@@ -12,7 +11,7 @@ import type { LineId } from "@/types/metro";
  *   +Z      : Rear / South
  */
 export interface MetroTrainFactory {
-  createTrainMesh: (lineId: LineId, colorHex: string) => THREE.Group;
+  createTrainMesh: (lineId: string, colorHex: string) => THREE.Group;
   dispose: () => void;
 }
 
@@ -37,8 +36,8 @@ const BELLOWS_Z = [-10.62, -3.55, 3.55, 10.62] as const;
 export function createMetroTrainFactory(): MetroTrainFactory {
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
-  const lineMaterialCache = new Map<LineId, THREE.MeshStandardMaterial>();
-  const lineRoofMaterialCache = new Map<LineId, THREE.MeshStandardMaterial>();
+  const lineMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
+  const lineRoofMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
 
   const trackGeom = <T extends THREE.BufferGeometry>(g: T): T => {
     geometries.push(g);
@@ -149,7 +148,7 @@ export function createMetroTrainFactory(): MetroTrainFactory {
   const geomPantoBase = trackGeom(new THREE.BoxGeometry(1.1, 0.14, 1.3));
   const geomPantoBar = trackGeom(new THREE.BoxGeometry(1.55, 0.08, 0.14));
 
-  function getLineMaterials(lineId: LineId, colorHex: string) {
+  function getLineMaterials(lineId: string, colorHex: string) {
     let stripeMat = lineMaterialCache.get(lineId);
     if (!stripeMat) {
       stripeMat = trackMat(
@@ -246,7 +245,7 @@ export function createMetroTrainFactory(): MetroTrainFactory {
     group.add(rightLight);
   }
 
-  function createTrainMesh(lineId: LineId, colorHex: string): THREE.Group {
+  function createTrainMesh(lineId: string, colorHex: string): THREE.Group {
     const group = new THREE.Group();
     const { stripeMat, roofMat } = getLineMaterials(lineId, colorHex);
 

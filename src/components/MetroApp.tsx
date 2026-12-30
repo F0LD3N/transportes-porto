@@ -6,6 +6,15 @@ import { Loader2 } from "lucide-react";
 import Image from "next/image";
 import type { BusNetwork } from "@/lib/bus-engine";
 import {
+  computeActiveCpTrains,
+  cpLineMap,
+  cpStationMap,
+  cpStations,
+  getCpLineBounds,
+  getCpUpcomingDepartures,
+} from "@/lib/cp-engine";
+import {
+  computeActiveTrains,
   getLineBounds,
   getLocalDaySeconds,
   getUpcomingDepartures,
@@ -15,13 +24,30 @@ import {
   stationMap,
   stations,
 } from "@/lib/metro-engine";
+import { matchCpDepartureStatus } from "@/lib/cp-ip";
+import type { MetroLineAlert } from "@/lib/metro-alerts";
+import {
+  ALL_CP_LINE_IDS,
+  type ActiveCpTrain,
+  type CpLineId,
+  type CpLiveDepartureStatus,
+  type CpStation,
+  type CpStationLiveResponse,
+} from "@/types/cp";
 import { loadStcpNetwork } from "@/lib/stcp-loader";
 import { loadUnirNetwork } from "@/lib/unir-loader";
-import Sidebar, { type FavoriteEntry } from "@/components/Sidebar";
+import Sidebar, {
+  type ActiveTab,
+  type FavoriteEntry,
+  type FavoriteKind,
+} from "@/components/Sidebar";
+import AboutModal from "@/components/AboutModal";
 import BottomBar from "@/components/BottomBar";
 import DetailPanel from "@/components/DetailPanel";
 import NearbyModal, { type NearbyCandidate } from "@/components/NearbyModal";
 import ServiceAlertBanner from "@/components/ServiceAlertBanner";
+import SplashScreen from "@/components/SplashScreen";
+import type { NetworkVisibility } from "@/lib/transit-3d-layer";
 import type {
   BusDataSource,
   BusStopWithLines,
@@ -70,12 +96,53 @@ interface PendingUrlSelection {
 
 const FAVORITES_KEY = "transportes_porto_favorites_v1";
 const THEME_KEY = "transportes_porto_theme_v1";
+const VISIT_COUNTED_KEY = "tp_visit_counted_v1";
+
+function mergeFreshVehicles(
+  cache: Map<string, { tsMs: number; seenAtMs: number; vehicle: RawLiveBusVehicle }>,
+  incoming: RawLiveBusVehicle[],
+  nowMs: number
+): RawLiveBusVehicle[] {
+  const maxStaleMs = 60_000;
+  for (const v of incoming) {
+    const parsedTs = v.observedAt ? Date.parse(v.observedAt) : NaN;
+    const tsMs = Number.isNaN(parsedTs) ? nowMs : parsedTs;
+    const existing = cache.get(v.id);
+    // Strictly discard any older GPS position than what we already hold in memory
+    if (existing && tsMs < existing.tsMs) {
+      continue;
+    }
+    cache.set(v.id, { tsMs, seenAtMs: nowMs, vehicle: v });
+  }
+  for (const [id, entry] of cache.entries()) {
+    if (nowMs - entry.seenAtMs > maxStaleMs) {
+      cache.delete(id);
+    }
+  }
+  return [...cache.values()].map((e) => e.vehicle);
+}
 
 export default function MetroApp() {
   const [mode, setMode] = useState<TransitMode>("metro");
+  const [activeTab, setActiveTab] = useState<ActiveTab>("metro");
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [mapReady, setMapReady] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [visitCount, setVisitCount] = useState<number | null>(null);
+  const [metroLineAlerts, setMetroLineAlerts] = useState<MetroLineAlert[]>([]);
+  const [cpLiveItems, setCpLiveItems] = useState<CpLiveDepartureStatus[]>([]);
+  const [favNetworkFilter, setFavNetworkFilter] = useState<Set<TransitMode>>(
+    () => new Set(["metro", "stcp", "unir", "cp"])
+  );
+  const [favSelectedLine, setFavSelectedLine] = useState<{
+    mode: TransitMode;
+    lineId: string;
+  } | null>(null);
   const [visibleLines, setVisibleLines] = useState<Set<LineId>>(
     () => new Set(ALL_LINE_IDS)
+  );
+  const [visibleCpLines, setVisibleCpLines] = useState<Set<CpLineId>>(
+    () => new Set(ALL_CP_LINE_IDS)
   );
   // Both STCP and UNIR start completely clean with NO lines selected
   const [visibleStcpLines, setVisibleStcpLines] = useState<Set<string>>(
@@ -121,6 +188,14 @@ export default function MetroApp() {
     null
   );
   const [selectedTrainId, setSelectedTrainId] = useState<string | null>(null);
+  const [selectedCpStationId, setSelectedCpStationId] = useState<string | null>(
+    null
+  );
+  const [selectedCpTrainId, setSelectedCpTrainId] = useState<string | null>(
+    null
+  );
+  const [focusedCpLineId, setFocusedCpLineId] = useState<CpLineId | null>(null);
+  const [activeCpTrains, setActiveCpTrains] = useState<ActiveCpTrain[]>([]);
   const [selectedStcpVehicleId, setSelectedStcpVehicleId] = useState<
     string | null
   >(null);
@@ -172,6 +247,12 @@ export default function MetroApp() {
   const urlHydratedRef = useRef(false);
   const pendingUrlRef = useRef<PendingUrlSelection | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const stcpLatestByIdRef = useRef<
+    Map<string, { tsMs: number; seenAtMs: number; vehicle: RawLiveBusVehicle }>
+  >(new Map());
+  const unirLatestByIdRef = useRef<
+    Map<string, { tsMs: number; seenAtMs: number; vehicle: RawLiveBusVehicle }>
+  >(new Map());
 
   const ensureStcpLoaded = useCallback(() => {
     if (stcpNetwork || stcpLoading) return;
@@ -256,6 +337,27 @@ export default function MetroApp() {
         navigator.serviceWorker.register("/sw.js").catch(() => {});
       }
 
+      // Public visitor counter (increment once per browser session)
+      try {
+        const alreadyCounted = sessionStorage.getItem(VISIT_COUNTED_KEY) === "1";
+        fetch("/api/visits", {
+          method: alreadyCounted ? "GET" : "POST",
+          cache: "no-store",
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data: { count?: number } | null) => {
+            if (data && typeof data.count === "number") {
+              setVisitCount(data.count);
+              if (!alreadyCounted) {
+                sessionStorage.setItem(VISIT_COUNTED_KEY, "1");
+              }
+            }
+          })
+          .catch(() => {});
+      } catch {
+        // Ignore storage / network errors
+      }
+
       try {
         const params = new URLSearchParams(window.location.search);
         const modeParam = params.get("mode")?.toLowerCase();
@@ -263,7 +365,31 @@ export default function MetroApp() {
         const stationParam = params.get("station")?.trim();
         const stopParam = params.get("stop")?.trim();
 
-        if (modeParam === "unir") {
+        if (modeParam === "cp") {
+          setMode("cp");
+          setActiveTab("cp");
+          if (stationParam) {
+            const lower = stationParam.toLowerCase();
+            const st =
+              cpStationMap.get(stationParam) ??
+              cpStations.find(
+                (s) =>
+                  s.id.toLowerCase() === lower ||
+                  s.name.toLowerCase() === lower
+              );
+            if (st) {
+              setSelectedCpStationId(st.id);
+              triggerFlyTo(st.lng, st.lat, 13.8, true);
+            }
+          } else if (lineParam) {
+            const upper = lineParam.toUpperCase() as CpLineId;
+            if (ALL_CP_LINE_IDS.includes(upper)) {
+              setFocusedCpLineId(upper);
+              setVisibleCpLines(new Set([upper]));
+              triggerFitBounds(getCpLineBounds(upper));
+            }
+          }
+        } else if (modeParam === "unir") {
           setMode("unir");
           ensureUnirLoaded();
           if (lineParam || stopParam) {
@@ -392,10 +518,26 @@ export default function MetroApp() {
         })
         .catch(() => {});
     }
+    if (activeTab === "favorites") {
+      if (!stcpNetwork) {
+        loadStcpNetwork()
+          .then((net) => {
+            if (!cancelled) setStcpNetwork(net);
+          })
+          .catch(() => {});
+      }
+      if (!unirNetwork) {
+        loadUnirNetwork()
+          .then((net) => {
+            if (!cancelled) setUnirNetwork(net);
+          })
+          .catch(() => {});
+      }
+    }
     return () => {
       cancelled = true;
     };
-  }, [mode, stcpNetwork, unirNetwork]);
+  }, [mode, activeTab, stcpNetwork, unirNetwork]);
 
   useEffect(() => {
     if (!selectedStationId) return;
@@ -435,35 +577,153 @@ export default function MetroApp() {
   }, []);
 
   const favoriteIds = useMemo(
-    () => new Set(favorites.filter((f) => f.mode === mode).map((f) => f.id)),
+    () =>
+      new Set(
+        favorites
+          .filter((f) => f.mode === mode && (f.kind ?? "stop") === "stop")
+          .map((f) => f.id)
+      ),
     [favorites, mode]
   );
+
+  const favoriteLineIds = useMemo(
+    () =>
+      new Set(
+        favorites
+          .filter((f) => f.kind === "line")
+          .map((f) => `${f.mode}:${f.id}`)
+      ),
+    [favorites]
+  );
+
+  const persistFavorites = (next: FavoriteEntry[]) => {
+    try {
+      localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const handleToggleFavorite = useCallback(
     (id: string, name: string, code?: string) => {
       setFavorites((prev) => {
-        const exists = prev.some((f) => f.mode === mode && f.id === id);
+        const exists = prev.some(
+          (f) => f.mode === mode && (f.kind ?? "stop") === "stop" && f.id === id
+        );
         const next = exists
-          ? prev.filter((f) => !(f.mode === mode && f.id === id))
-          : [{ id, mode, name, code }, ...prev];
-        try {
-          localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
-        } catch {
-          // Ignore storage errors
-        }
+          ? prev.filter(
+              (f) =>
+                !(
+                  f.mode === mode &&
+                  (f.kind ?? "stop") === "stop" &&
+                  f.id === id
+                )
+            )
+          : [{ id, mode, kind: "stop" as FavoriteKind, name, code }, ...prev];
+        persistFavorites(next);
         return next;
       });
     },
     [mode]
   );
 
-  // Poll /api/stcp/vehicles every 10s ONLY when in STCP mode, tab is visible, and lines/stop are active
-  const stcpPollingNeeded =
-    mode === "stcp" &&
-    (visibleStcpLines.size > 0 || Boolean(selectedStcpStopId));
+  const handleToggleLineFavorite = useCallback(
+    (
+      operator: TransitMode,
+      id: string,
+      name: string,
+      color?: string,
+      textColor?: string
+    ) => {
+      setFavorites((prev) => {
+        const exists = prev.some(
+          (f) => f.mode === operator && f.kind === "line" && f.id === id
+        );
+        const next = exists
+          ? prev.filter(
+              (f) => !(f.mode === operator && f.kind === "line" && f.id === id)
+            )
+          : [
+              {
+                id,
+                mode: operator,
+                kind: "line" as FavoriteKind,
+                name,
+                color,
+                textColor,
+              },
+              ...prev,
+            ];
+        persistFavorites(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleRemoveFavorite = useCallback((fav: FavoriteEntry) => {
+    const kind = fav.kind ?? "stop";
+    setFavorites((prev) => {
+      const next = prev.filter(
+        (f) =>
+          !(f.mode === fav.mode && (f.kind ?? "stop") === kind && f.id === fav.id)
+      );
+      persistFavorites(next);
+      return next;
+    });
+    setFavSelectedLine((cur) =>
+      kind === "line" && cur?.mode === fav.mode && cur.lineId === fav.id
+        ? null
+        : cur
+    );
+  }, []);
+
+  const handleToggleFavNetwork = useCallback((net: TransitMode) => {
+    setFavSelectedLine(null);
+    setFavNetworkFilter((prev) => {
+      const next = new Set(prev);
+      if (next.has(net)) {
+        if (next.size > 1) next.delete(net);
+      } else {
+        next.add(net);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleResetFavFilters = useCallback(() => {
+    setFavSelectedLine(null);
+    setFavNetworkFilter(new Set(["metro", "stcp", "unir", "cp"]));
+  }, []);
+
+  const handleSelectFavLine = useCallback(
+    (op: TransitMode, lineId: string) => {
+      setFavSelectedLine((cur) => {
+        if (cur && cur.mode === op && cur.lineId === lineId) return null;
+        if (op === "metro") {
+          triggerFitBounds(getLineBounds(lineId as LineId));
+        } else if (op === "cp") {
+          triggerFitBounds(getCpLineBounds(lineId as CpLineId));
+        } else if (op === "stcp") {
+          triggerFitBounds(stcpNetwork?.getLineBounds(lineId) ?? null);
+        } else {
+          triggerFitBounds(unirNetwork?.getLineBounds(lineId) ?? null);
+        }
+        return { mode: op, lineId };
+      });
+    },
+    [stcpNetwork, unirNetwork, triggerFitBounds]
+  );
+
+  // Poll /api/stcp/vehicles whenever in STCP mode or Favorites tab (5s active, 15s idle so header always has real count)
+  const stcpHasActive =
+    visibleStcpLines.size > 0 || Boolean(selectedStcpStopId);
+  const stcpPollNeeded = mode === "stcp" || activeTab === "favorites";
+  const stcpPollIntervalMs =
+    stcpHasActive || activeTab === "favorites" ? 5_000 : 15_000;
 
   useEffect(() => {
-    if (!stcpPollingNeeded) return;
+    if (!stcpPollNeeded) return;
     let cancelled = false;
 
     const fetchStcp = async () => {
@@ -485,13 +745,19 @@ export default function MetroApp() {
           Array.isArray(data.vehicles) &&
           data.vehicles.length > 0
         ) {
+          const nowMs = Date.now();
           const parsedMs = Date.parse(data.fetchedAt);
-          const effectiveLiveMs = Number.isNaN(parsedMs) ? Date.now() : parsedMs;
+          const effectiveLiveMs = Number.isNaN(parsedMs) ? nowMs : parsedMs;
+          const merged = mergeFreshVehicles(
+            stcpLatestByIdRef.current,
+            data.vehicles,
+            nowMs
+          );
           setStcpApiSource("live_gps");
-          setStcpFetchedAtMs(Date.now());
+          setStcpFetchedAtMs(nowMs);
           setStcpLastLiveMs(effectiveLiveMs);
           setStcpApiFailed(Boolean(data.stale));
-          setLiveStcpVehicles(data.vehicles);
+          setLiveStcpVehicles(merged);
         } else {
           setStcpApiFailed(true);
           setStcpApiSource("schedule_sim");
@@ -511,22 +777,24 @@ export default function MetroApp() {
     };
 
     fetchStcp();
-    const interval = setInterval(fetchStcp, 10_000);
+    const interval = setInterval(fetchStcp, stcpPollIntervalMs);
     document.addEventListener("visibilitychange", handleVisibility);
     return () => {
       cancelled = true;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [stcpPollingNeeded]);
+  }, [stcpPollNeeded, stcpPollIntervalMs]);
 
-  // Poll /api/unir/vehicles when in UNIR mode (10s when active selection, 20s when browsing sidebar)
+  // Poll /api/unir/vehicles whenever in UNIR mode or Favorites tab (5s active, 15s idle)
   const unirHasActive =
     visibleUnirLines.size > 0 || Boolean(selectedUnirStopId);
-  const unirPollIntervalMs = unirHasActive ? 10_000 : 20_000;
+  const unirPollNeeded = mode === "unir" || activeTab === "favorites";
+  const unirPollIntervalMs =
+    unirHasActive || activeTab === "favorites" ? 5_000 : 15_000;
 
   useEffect(() => {
-    if (mode !== "unir") return;
+    if (!unirPollNeeded) return;
     let cancelled = false;
 
     const fetchUnir = async () => {
@@ -548,13 +816,19 @@ export default function MetroApp() {
           Array.isArray(data.vehicles) &&
           data.vehicles.length > 0
         ) {
+          const nowMs = Date.now();
           const parsedMs = Date.parse(data.fetchedAt);
-          const effectiveLiveMs = Number.isNaN(parsedMs) ? Date.now() : parsedMs;
+          const effectiveLiveMs = Number.isNaN(parsedMs) ? nowMs : parsedMs;
+          const merged = mergeFreshVehicles(
+            unirLatestByIdRef.current,
+            data.vehicles,
+            nowMs
+          );
           setUnirApiSource("live_gps");
-          setUnirFetchedAtMs(Date.now());
+          setUnirFetchedAtMs(nowMs);
           setUnirLastLiveMs(effectiveLiveMs);
           setUnirApiFailed(Boolean(data.stale));
-          setLiveUnirVehicles(data.vehicles);
+          setLiveUnirVehicles(merged);
         } else {
           setUnirApiFailed(true);
           setUnirApiSource("schedule_sim");
@@ -581,7 +855,30 @@ export default function MetroApp() {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [mode, unirPollIntervalMs]);
+  }, [unirPollNeeded, unirPollIntervalMs]);
+
+  // Fetch Metro do Porto line disruption alerts every 3 minutes
+  useEffect(() => {
+    let cancelled = false;
+    const loadAlerts = async () => {
+      try {
+        const res = await fetch("/api/metro/alerts", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as { alerts?: MetroLineAlert[] };
+        if (!cancelled && Array.isArray(data.alerts)) {
+          setMetroLineAlerts(data.alerts);
+        }
+      } catch {
+        // Silent fallback: keep existing alerts or empty list
+      }
+    };
+    loadAlerts();
+    const interval = setInterval(loadAlerts, 3 * 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
 
   const unirLiveCountsByLine = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -601,6 +898,8 @@ export default function MetroApp() {
   const clearAllSelections = useCallback(() => {
     setSelectedStationId(null);
     setSelectedTrainId(null);
+    setSelectedCpStationId(null);
+    setSelectedCpTrainId(null);
     setSelectedStcpVehicleId(null);
     setSelectedStcpStopId(null);
     setSelectedUnirVehicleId(null);
@@ -645,6 +944,11 @@ export default function MetroApp() {
     setActiveTrains(trains);
   }, []);
 
+  const handleCpTick = useCallback((simSec: number, trains: ActiveCpTrain[]) => {
+    setSimClockSec(simSec);
+    setActiveCpTrains(trains);
+  }, []);
+
   const handleStcpTick = useCallback(
     (simSec: number, vehicles: BusVehicle[], effSource: BusDataSource) => {
       setSimClockSec(simSec);
@@ -663,11 +967,30 @@ export default function MetroApp() {
     []
   );
 
+  const handleChangeTab = useCallback(
+    (nextTab: ActiveTab) => {
+      setActiveTab(nextTab);
+      if (nextTab === "favorites") {
+        clearAllSelections();
+        setFocusedMetroLineId(null);
+        setFocusedCpLineId(null);
+        setSelectedStcpLineId(null);
+        setSelectedUnirLineId(null);
+        setNearbyCandidates([]);
+        ensureStcpLoaded();
+        ensureUnirLoaded();
+      }
+    },
+    [clearAllSelections, ensureStcpLoaded, ensureUnirLoaded]
+  );
+
   const handleChangeMode = useCallback(
     (nextMode: TransitMode) => {
       setMode(nextMode);
+      setActiveTab(nextMode);
       clearAllSelections();
       setFocusedMetroLineId(null);
+      setFocusedCpLineId(null);
       setSelectedStcpLineId(null);
       setSelectedUnirLineId(null);
       setNearbyCandidates([]);
@@ -714,6 +1037,84 @@ export default function MetroApp() {
     setFocusedMetroLineId(null);
     setVisibleLines(new Set(ALL_LINE_IDS));
   }, []);
+
+  // CP line/station/train handlers
+  const handleFocusCpLine = useCallback(
+    (lineId: CpLineId) => {
+      clearAllSelections();
+      setFocusedMetroLineId(null);
+      setSelectedStcpLineId(null);
+      setSelectedUnirLineId(null);
+      setFocusedCpLineId(lineId);
+      setVisibleCpLines(new Set([lineId]));
+      triggerFitBounds(getCpLineBounds(lineId));
+    },
+    [clearAllSelections, triggerFitBounds]
+  );
+
+  const handleClearFocusedCpLine = useCallback(() => {
+    setFocusedCpLineId(null);
+    setSelectedCpTrainId(null);
+    setFollowingVehicleId(null);
+    setVisibleCpLines(new Set(ALL_CP_LINE_IDS));
+  }, []);
+
+  const handleFitCpLine = useCallback(
+    (lineId: CpLineId) => {
+      setFollowingVehicleId(null);
+      triggerFitBounds(getCpLineBounds(lineId));
+    },
+    [triggerFitBounds]
+  );
+
+  const handleResetCpLines = useCallback(() => {
+    setFocusedCpLineId(null);
+    setVisibleCpLines(new Set(ALL_CP_LINE_IDS));
+  }, []);
+
+  const handleSelectCpStation = useCallback(
+    (stationId: string) => {
+      const st = cpStationMap.get(stationId);
+      clearAllSelections();
+      setMode("cp");
+      setSelectedCpStationId(stationId);
+      if (st) {
+        setVisibleCpLines((prev) => {
+          if (st.lines.some((l) => prev.has(l))) return prev;
+          const next = new Set(prev);
+          st.lines.forEach((l) => next.add(l));
+          return next;
+        });
+        if (typeof window !== "undefined" && window.innerWidth < 768) {
+          triggerFlyTo(st.lng, st.lat, undefined, true);
+        }
+      }
+    },
+    [clearAllSelections, triggerFlyTo]
+  );
+
+  const handlePickCpStation = useCallback(
+    (station: CpStation) => {
+      handleSelectCpStation(station.id);
+      triggerFlyTo(station.lng, station.lat, 13.8, true);
+    },
+    [handleSelectCpStation, triggerFlyTo]
+  );
+
+  const handleSelectCpTrain = useCallback(
+    (tripId: string) => {
+      clearAllSelections();
+      setMode("cp");
+      setSelectedCpTrainId(tripId);
+      setFollowingVehicleId(tripId);
+      const tr = activeCpTrains.find((t) => t.tripId === tripId);
+      if (tr) {
+        setFocusedCpLineId(tr.lineId);
+        triggerFlyTo(tr.lng, tr.lat, 14.8, true, 56, (tr.bearing + 20) % 360);
+      }
+    },
+    [clearAllSelections, activeCpTrains, triggerFlyTo]
+  );
 
   // STCP group/line handlers (clean empty state when cleared/toggled off)
   const handleSelectStcpGroup = useCallback(
@@ -1027,6 +1428,34 @@ export default function MetroApp() {
           return;
         }
 
+        if (mode === "cp") {
+          const ranked: NearbyCandidate[] = cpStations
+            .map((s) => ({
+              id: s.id,
+              name: s.name,
+              lines: s.lines,
+              distanceM: Math.round(
+                haversineMeters(longitude, latitude, s.lng, s.lat)
+              ),
+              lat: s.lat,
+              lng: s.lng,
+            }))
+            .sort((a, b) => a.distanceM - b.distanceM);
+
+          const closest = ranked[0];
+          const nearby = ranked.filter(
+            (r) => r.distanceM <= 250 || r.distanceM - closest.distanceM <= 200
+          );
+
+          if (nearby.length > 1) {
+            setNearbyCandidates(nearby.slice(0, 6));
+          } else if (closest) {
+            const st = cpStationMap.get(closest.id);
+            if (st) handlePickCpStation(st);
+          }
+          return;
+        }
+
         const net = mode === "stcp" ? stcpNetwork : unirNetwork;
         if (!net || net.allStops.length === 0) {
           triggerFlyTo(longitude, latitude, 14.5, false);
@@ -1079,6 +1508,7 @@ export default function MetroApp() {
     ensureStcpLoaded,
     ensureUnirLoaded,
     handlePickStation,
+    handlePickCpStation,
     handlePickStcpStopById,
     handlePickUnirStopById,
     triggerFlyTo,
@@ -1091,13 +1521,16 @@ export default function MetroApp() {
       if (mode === "metro") {
         const st = stationMap.get(item.id);
         if (st) handlePickStation(st);
+      } else if (mode === "cp") {
+        const st = cpStationMap.get(item.id);
+        if (st) handlePickCpStation(st);
       } else if (mode === "stcp") {
         handlePickStcpStopById(item.id);
       } else {
         handlePickUnirStopById(item.id);
       }
     },
-    [mode, handlePickStation, handlePickStcpStopById, handlePickUnirStopById]
+    [mode, handlePickStation, handlePickCpStation, handlePickStcpStopById, handlePickUnirStopById]
   );
 
   const handlePickFavorite = useCallback(
@@ -1105,13 +1538,16 @@ export default function MetroApp() {
       if (fav.mode === "metro") {
         const st = stationMap.get(fav.id);
         if (st) handlePickStation(st);
+      } else if (fav.mode === "cp") {
+        const st = cpStationMap.get(fav.id);
+        if (st) handlePickCpStation(st);
       } else if (fav.mode === "stcp") {
         handlePickStcpStopById(fav.id);
       } else {
         handlePickUnirStopById(fav.id);
       }
     },
-    [handlePickStation, handlePickStcpStopById, handlePickUnirStopById]
+    [handlePickStation, handlePickCpStation, handlePickStcpStopById, handlePickUnirStopById]
   );
 
   const handleCenterPorto = useCallback(() => {
@@ -1169,6 +1605,96 @@ export default function MetroApp() {
         : null,
     [selectedTrainId, activeTrains]
   );
+  const cpLineCounts = useMemo(() => {
+    const counts: Record<CpLineId, number> = {
+      AV: 0,
+      BR: 0,
+      GU: 0,
+      MA: 0,
+    };
+    const pool =
+      visibleCpLines.size === ALL_CP_LINE_IDS.length
+        ? activeCpTrains
+        : simClockSec !== null
+          ? computeActiveCpTrains(simClockSec)
+          : activeCpTrains;
+    for (const tr of pool) counts[tr.lineId] += 1;
+    return counts;
+  }, [visibleCpLines, activeCpTrains, simClockSec]);
+
+  const totalCpActiveCount = useMemo(
+    () =>
+      cpLineCounts.AV + cpLineCounts.BR + cpLineCounts.GU + cpLineCounts.MA,
+    [cpLineCounts]
+  );
+
+  const selectedCpStation = useMemo(
+    () =>
+      selectedCpStationId ? cpStationMap.get(selectedCpStationId) ?? null : null,
+    [selectedCpStationId]
+  );
+  const selectedCpTrain = useMemo(
+    () =>
+      selectedCpTrainId
+        ? activeCpTrains.find((t) => t.tripId === selectedCpTrainId) ?? null
+        : null,
+    [selectedCpTrainId, activeCpTrains]
+  );
+  const focusedCpLine = useMemo(
+    () => (focusedCpLineId ? cpLineMap.get(focusedCpLineId) ?? null : null),
+    [focusedCpLineId]
+  );
+
+  const cpDepartures = useMemo(() => {
+    if (!selectedCpStationId || simClockSec === null) return [];
+    return getCpUpcomingDepartures(selectedCpStationId, simClockSec, undefined, 20);
+  }, [selectedCpStationId, simClockSec]);
+
+  const selectedCpLiveStatus = useMemo(() => {
+    if (!selectedCpTrain || cpLiveItems.length === 0 || simClockSec === null) {
+      return null;
+    }
+    return matchCpDepartureStatus(
+      {
+        headsign: selectedCpTrain.headsign,
+        scheduledSec: simClockSec,
+      },
+      cpLiveItems
+    );
+  }, [selectedCpTrain, cpLiveItems, simClockSec]);
+
+  // Fetch CP live station delays/cancellations via IP proxy (30s refresh while a CP station or train is open)
+  const activeCpTargetStationId =
+    selectedCpStationId ?? selectedCpTrain?.fromStationId ?? null;
+
+  useEffect(() => {
+    if (!activeCpTargetStationId) {
+      const raf = requestAnimationFrame(() => setCpLiveItems([]));
+      return () => cancelAnimationFrame(raf);
+    }
+    let cancelled = false;
+    const loadCpLive = async () => {
+      try {
+        const res = await fetch(
+          `/api/cp/station/${encodeURIComponent(activeCpTargetStationId)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as CpStationLiveResponse;
+        if (!cancelled && Array.isArray(data.items)) {
+          setCpLiveItems(data.items);
+        }
+      } catch {
+        // Silent fallback to official GTFS schedule
+      }
+    };
+    loadCpLive();
+    const interval = setInterval(loadCpLive, 30_000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [activeCpTargetStationId]);
   const selectedStcpVehicle = useMemo(
     () =>
       selectedStcpVehicleId
@@ -1219,30 +1745,39 @@ export default function MetroApp() {
 
   const handleToggleFollow = useCallback(() => {
     const activeId =
-      selectedTrainId ?? selectedStcpVehicleId ?? selectedUnirVehicleId;
+      selectedTrainId ??
+      selectedCpTrainId ??
+      selectedStcpVehicleId ??
+      selectedUnirVehicleId;
     if (!activeId) return;
     if (followingVehicleId === activeId) {
       setFollowingVehicleId(null);
       return;
     }
     setFollowingVehicleId(activeId);
-    const target = selectedTrain ?? selectedStcpVehicle ?? selectedUnirVehicle;
+    const target =
+      selectedTrain ??
+      selectedCpTrain ??
+      selectedStcpVehicle ??
+      selectedUnirVehicle;
     if (target) {
       triggerFlyTo(
         target.lng,
         target.lat,
-        17.1,
+        selectedCpTrain ? 14.8 : 17.1,
         true,
-        60,
+        selectedCpTrain ? 56 : 60,
         (target.bearing + 25) % 360
       );
     }
   }, [
     selectedTrainId,
+    selectedCpTrainId,
     selectedStcpVehicleId,
     selectedUnirVehicleId,
     followingVehicleId,
     selectedTrain,
+    selectedCpTrain,
     selectedStcpVehicle,
     selectedUnirVehicle,
     triggerFlyTo,
@@ -1256,6 +1791,12 @@ export default function MetroApp() {
       setFocusedMetroLineId(lid);
       setVisibleLines(new Set([lid]));
       triggerFitBounds(getLineBounds(lid));
+    } else if (selectedCpTrain) {
+      const lid = selectedCpTrain.lineId;
+      setSelectedCpTrainId(null);
+      setFocusedCpLineId(lid);
+      setVisibleCpLines(new Set([lid]));
+      triggerFitBounds(getCpLineBounds(lid));
     } else if (selectedStcpVehicle) {
       const lid = selectedStcpVehicle.lineId;
       setSelectedStcpVehicleId(null);
@@ -1270,6 +1811,8 @@ export default function MetroApp() {
       triggerFitBounds(unirNetwork?.getLineBounds(lid) ?? null);
     } else if (focusedMetroLineId) {
       triggerFitBounds(getLineBounds(focusedMetroLineId));
+    } else if (focusedCpLineId) {
+      triggerFitBounds(getCpLineBounds(focusedCpLineId));
     } else if (selectedStcpLineId) {
       triggerFitBounds(stcpNetwork?.getLineBounds(selectedStcpLineId) ?? null);
     } else if (selectedUnirLineId) {
@@ -1277,9 +1820,11 @@ export default function MetroApp() {
     }
   }, [
     selectedTrain,
+    selectedCpTrain,
     selectedStcpVehicle,
     selectedUnirVehicle,
     focusedMetroLineId,
+    focusedCpLineId,
     selectedStcpLineId,
     selectedUnirLineId,
     stcpNetwork,
@@ -1290,23 +1835,54 @@ export default function MetroApp() {
   const handleBackFromVehicle = useCallback(() => {
     setFollowingVehicleId(null);
     setSelectedTrainId(null);
+    setSelectedCpTrainId(null);
     setSelectedStcpVehicleId(null);
     setSelectedUnirVehicleId(null);
   }, []);
 
   const stcpVehiclesAtStop = useMemo(() => {
-    if (!selectedStcpStop) return [];
-    return activeStcpVehicles.filter((v) =>
-      selectedStcpStop.lines.includes(v.lineId)
+    if (!selectedStcpStop || !stcpNetwork || simClockSec === null) return [];
+    const stopLinesSet = new Set(selectedStcpStop.lines);
+    let vehicles: BusVehicle[] = [];
+    if (stcpApiSource === "live_gps" && liveStcpVehicles.length > 0) {
+      vehicles = stcpNetwork.mapLiveVehicles(liveStcpVehicles, stopLinesSet, 0);
+    }
+    const coveredLines = new Set(
+      stcpNetwork.computeStopArrivals(selectedStcpStop, vehicles).map((a) => a.vehicle.lineId)
     );
-  }, [selectedStcpStop, activeStcpVehicles]);
+    const missingLines = new Set(
+      selectedStcpStop.lines.filter((lid) => !coveredLines.has(lid))
+    );
+    if (missingLines.size > 0) {
+      vehicles = [
+        ...vehicles,
+        ...stcpNetwork.computeSimulatedVehicles(simClockSec, missingLines),
+      ];
+    }
+    return vehicles;
+  }, [selectedStcpStop, stcpNetwork, simClockSec, stcpApiSource, liveStcpVehicles]);
 
   const unirVehiclesAtStop = useMemo(() => {
-    if (!selectedUnirStop) return [];
-    return activeUnirVehicles.filter((v) =>
-      selectedUnirStop.lines.includes(v.lineId)
+    if (!selectedUnirStop || !unirNetwork || simClockSec === null) return [];
+    const stopLinesSet = new Set(selectedUnirStop.lines);
+    let vehicles: BusVehicle[] = [];
+    if (unirApiSource === "live_gps" && liveUnirVehicles.length > 0) {
+      vehicles = unirNetwork.mapLiveVehicles(liveUnirVehicles, stopLinesSet, 0);
+    }
+    const coveredLines = new Set(
+      unirNetwork.computeStopArrivals(selectedUnirStop, vehicles).map((a) => a.vehicle.lineId)
     );
-  }, [selectedUnirStop, activeUnirVehicles]);
+    const missingLines = new Set(
+      selectedUnirStop.lines.filter((lid) => !coveredLines.has(lid))
+    );
+    if (missingLines.size > 0) {
+      vehicles = [
+        ...vehicles,
+        ...unirNetwork.computeSimulatedVehicles(simClockSec, missingLines),
+      ];
+    }
+    return vehicles;
+  }, [selectedUnirStop, unirNetwork, simClockSec, unirApiSource, liveUnirVehicles]);
 
   const stcpVehiclesOnLine = useMemo(() => {
     if (!selectedStcpLine) return [];
@@ -1318,15 +1894,130 @@ export default function MetroApp() {
     return activeUnirVehicles.filter((v) => v.lineId === selectedUnirLine.id);
   }, [selectedUnirLine, activeUnirVehicles]);
 
+  // Always show ALL Metro lines arriving at the clicked station (up to 59 min)
   const upcomingDepartures = useMemo(() => {
     if (!selectedStationId || simClockSec === null) return [];
-    return getUpcomingDepartures(selectedStationId, simClockSec, visibleLines, 3);
-  }, [selectedStationId, simClockSec, visibleLines]);
+    return getUpcomingDepartures(selectedStationId, simClockSec, undefined, 20);
+  }, [selectedStationId, simClockSec]);
+
+  // Total active Metro trains across the entire network for unified header subtitle
+  const totalMetroActiveCount = useMemo(() => {
+    if (visibleLines.size === ALL_LINE_IDS.length) return activeTrains.length;
+    if (simClockSec === null) return activeTrains.length;
+    return computeActiveTrains(simClockSec).length;
+  }, [visibleLines, activeTrains.length, simClockSec]);
+
+  // Compute multi-network visibility & filters for Favorites tab vs normal operator mode
+  const isFavTab = activeTab === "favorites";
+
+  const networkVisibility = useMemo<NetworkVisibility>(() => {
+    if (!isFavTab) {
+      return {
+        metro: mode === "metro",
+        cp: mode === "cp",
+        stcp: mode === "stcp",
+        unir: mode === "unir",
+      };
+    }
+    if (favSelectedLine) {
+      return {
+        metro: favSelectedLine.mode === "metro",
+        cp: favSelectedLine.mode === "cp",
+        stcp: favSelectedLine.mode === "stcp",
+        unir: favSelectedLine.mode === "unir",
+      };
+    }
+    return {
+      metro: favNetworkFilter.has("metro"),
+      cp: favNetworkFilter.has("cp"),
+      stcp: favNetworkFilter.has("stcp"),
+      unir: favNetworkFilter.has("unir"),
+    };
+  }, [isFavTab, mode, favNetworkFilter, favSelectedLine]);
+
+  const favMapSets = useMemo(() => {
+    const metroLines = new Set<LineId>();
+    const cpLinesSet = new Set<CpLineId>();
+    const stcpLines = new Set<string>();
+    const unirLines = new Set<string>();
+    const metroStops = new Set<string>();
+    const cpStops = new Set<string>();
+    const stcpStops = new Set<string>();
+    const unirStops = new Set<string>();
+
+    if (!isFavTab) {
+      return {
+        metroLines,
+        cpLinesSet,
+        stcpLines,
+        unirLines,
+        metroStops,
+        cpStops,
+        stcpStops,
+        unirStops,
+      };
+    }
+
+    if (favSelectedLine) {
+      if (favSelectedLine.mode === "metro") {
+        metroLines.add(favSelectedLine.lineId as LineId);
+      } else if (favSelectedLine.mode === "cp") {
+        cpLinesSet.add(favSelectedLine.lineId as CpLineId);
+      } else if (favSelectedLine.mode === "stcp") {
+        stcpLines.add(favSelectedLine.lineId);
+      } else {
+        unirLines.add(favSelectedLine.lineId);
+      }
+    } else {
+      for (const f of favorites) {
+        if (!favNetworkFilter.has(f.mode)) continue;
+        const kind = f.kind ?? "stop";
+        if (kind === "line") {
+          if (f.mode === "metro") metroLines.add(f.id as LineId);
+          else if (f.mode === "cp") cpLinesSet.add(f.id as CpLineId);
+          else if (f.mode === "stcp") stcpLines.add(f.id);
+          else unirLines.add(f.id);
+        } else {
+          if (f.mode === "metro") metroStops.add(f.id);
+          else if (f.mode === "cp") cpStops.add(f.id);
+          else if (f.mode === "stcp") stcpStops.add(f.id);
+          else unirStops.add(f.id);
+        }
+      }
+    }
+
+    return {
+      metroLines,
+      cpLinesSet,
+      stcpLines,
+      unirLines,
+      metroStops,
+      cpStops,
+      stcpStops,
+      unirStops,
+    };
+  }, [isFavTab, favSelectedLine, favorites, favNetworkFilter]);
+
+  const mapVisibleMetroLines = isFavTab ? favMapSets.metroLines : visibleLines;
+  const mapVisibleCpLines = isFavTab ? favMapSets.cpLinesSet : visibleCpLines;
+  const mapVisibleStcpLines = isFavTab ? favMapSets.stcpLines : visibleStcpLines;
+  const mapVisibleUnirLines = isFavTab ? favMapSets.unirLines : visibleUnirLines;
+  const extraMetroStationIds = isFavTab ? favMapSets.metroStops : undefined;
+  const extraCpStationIds = isFavTab ? favMapSets.cpStops : undefined;
+  const extraStcpStopIds = isFavTab ? favMapSets.stcpStops : undefined;
+  const extraUnirStopIds = isFavTab ? favMapSets.unirStops : undefined;
+
+  const handleMapReady = useCallback(() => {
+    setMapReady(true);
+  }, []);
 
   const isSheetOpen = Boolean(
     selectedStation ||
       selectedTrain ||
       focusedMetroLine ||
+      selectedCpStation ||
+      selectedCpTrain ||
+      focusedCpLine ||
       selectedStcpVehicle ||
       selectedStcpStop ||
       selectedStcpLine ||
@@ -1353,6 +2044,17 @@ export default function MetroApp() {
       } else if (visibleLines.size === 1) {
         params.set("mode", "metro");
         params.set("line", [...visibleLines][0]);
+      }
+    } else if (mode === "cp") {
+      params.set("mode", "cp");
+      if (selectedCpStationId) {
+        params.set("station", selectedCpStationId);
+      } else if (selectedCpTrain) {
+        params.set("line", selectedCpTrain.lineId);
+      } else if (focusedCpLineId) {
+        params.set("line", focusedCpLineId);
+      } else if (visibleCpLines.size === 1) {
+        params.set("line", [...visibleCpLines][0]);
       }
     } else if (mode === "stcp") {
       params.set("mode", "stcp");
@@ -1419,6 +2121,23 @@ export default function MetroApp() {
         isPill: false,
       };
     }
+    if (selectedCpTrain && selectedCpTrain.tripId === followingVehicleId) {
+      const line = cpLineMap.get(selectedCpTrain.lineId);
+      return {
+        badge: selectedCpTrain.lineId,
+        color: line?.color ?? "#006A4E",
+        textColor: line?.textColor ?? "#FFFFFF",
+        headsign: selectedCpTrain.headsign,
+        pct: Math.round(
+          Math.max(0, Math.min(1, selectedCpTrain.segmentProgress)) * 100
+        ),
+        statusText:
+          selectedCpTrain.status === "stopped"
+            ? `Parado: ${selectedCpTrain.fromStationName}`
+            : `Próx.: ${selectedCpTrain.toStationName}`,
+        isPill: true,
+      };
+    }
     const bus =
       selectedStcpVehicle?.id === followingVehicleId
         ? selectedStcpVehicle
@@ -1458,10 +2177,16 @@ export default function MetroApp() {
 
       <MetroMap
         mode={mode}
+        networkVisibility={networkVisibility}
         theme={theme}
-        visibleLines={visibleLines}
-        visibleStcpLines={visibleStcpLines}
-        visibleUnirLines={visibleUnirLines}
+        visibleLines={mapVisibleMetroLines}
+        extraMetroStationIds={extraMetroStationIds}
+        visibleCpLines={mapVisibleCpLines}
+        extraCpStationIds={extraCpStationIds}
+        visibleStcpLines={mapVisibleStcpLines}
+        extraStcpStopIds={extraStcpStopIds}
+        visibleUnirLines={mapVisibleUnirLines}
+        extraUnirStopIds={extraUnirStopIds}
         stcpNetwork={stcpNetwork}
         unirNetwork={unirNetwork}
         liveStcpVehicles={liveStcpVehicles}
@@ -1472,6 +2197,8 @@ export default function MetroApp() {
         unirSource={unirApiSource}
         selectedStationId={selectedStationId}
         selectedTrainId={selectedTrainId}
+        selectedCpStationId={selectedCpStationId}
+        selectedCpTrainId={selectedCpTrainId}
         selectedStcpVehicleId={selectedStcpVehicleId}
         selectedStcpStopId={selectedStcpStopId}
         selectedUnirVehicleId={selectedUnirVehicleId}
@@ -1481,8 +2208,11 @@ export default function MetroApp() {
         is3D={is3D}
         flyToRequest={flyToRequest}
         fitBoundsRequest={fitBoundsRequest}
+        onMapReady={handleMapReady}
         onSelectStation={handleSelectStation}
         onSelectTrain={handleSelectTrain}
+        onSelectCpStation={handleSelectCpStation}
+        onSelectCpTrain={handleSelectCpTrain}
         onSelectStcpVehicle={handleSelectStcpVehicle}
         onSelectStcpStop={handleSelectStcpStop}
         onSelectUnirVehicle={handleSelectUnirVehicle}
@@ -1490,18 +2220,30 @@ export default function MetroApp() {
         onStopFollowing={handleStopFollowing}
         onClearSelection={clearAllSelections}
         onTick={handleTick}
+        onCpTick={handleCpTick}
         onStcpTick={handleStcpTick}
         onUnirTick={handleUnirTick}
       />
 
       <Sidebar
         mode={mode}
+        activeTab={activeTab}
+        onChangeTab={handleChangeTab}
         searchInputRef={searchInputRef}
         onSearchFocus={handleSearchFocus}
         favorites={favorites}
+        favoriteLineIds={favoriteLineIds}
+        favNetworkFilter={favNetworkFilter}
+        favSelectedLine={favSelectedLine}
+        onToggleFavNetwork={handleToggleFavNetwork}
+        onResetFavFilters={handleResetFavFilters}
+        onSelectFavLine={handleSelectFavLine}
+        onToggleLineFavorite={handleToggleLineFavorite}
+        onRemoveFavorite={handleRemoveFavorite}
         onPickFavorite={handlePickFavorite}
         onChangeMode={handleChangeMode}
         activeTrainCount={activeTrains.length}
+        totalMetroActiveCount={totalMetroActiveCount}
         activeTrains={activeTrains}
         lineCounts={lineCounts}
         visibleLines={visibleLines}
@@ -1516,9 +2258,29 @@ export default function MetroApp() {
           if (st) handlePickStation(st);
         }}
         onSelectMetroTrain={handleSelectTrain}
+        totalCpActiveCount={totalCpActiveCount}
+        activeCpTrains={activeCpTrains}
+        cpLineCounts={cpLineCounts}
+        visibleCpLines={visibleCpLines}
+        focusedCpLineId={focusedCpLineId}
+        onFocusCpLine={handleFocusCpLine}
+        onClearFocusedCpLine={handleClearFocusedCpLine}
+        onFitCpLine={handleFitCpLine}
+        onResetCpLines={handleResetCpLines}
+        onPickCpStation={handlePickCpStation}
+        onSelectCpStationById={(id) => {
+          const st = cpStationMap.get(id);
+          if (st) handlePickCpStation(st);
+        }}
+        onSelectCpTrain={handleSelectCpTrain}
+        selectedCpTrain={selectedCpTrain}
+        cpLiveStatus={selectedCpLiveStatus}
+        metroLineAlerts={metroLineAlerts}
         stcpNetwork={stcpNetwork}
         stcpLoading={stcpLoading}
         activeStcpCount={activeStcpVehicles.length}
+        stcpLiveTotal={liveStcpVehicles.length}
+        stcpLastLiveMs={stcpLastLiveMs}
         activeStcpVehicles={activeStcpVehicles}
         stcpLineCounts={stcpLineCounts}
         visibleStcpLines={visibleStcpLines}
@@ -1538,6 +2300,7 @@ export default function MetroApp() {
         unirLineCounts={unirLineCounts}
         unirLiveCountsByLine={unirLiveCountsByLine}
         unirLiveTotal={liveUnirVehicles.length}
+        unirLastLiveMs={unirLastLiveMs}
         visibleUnirLines={visibleUnirLines}
         selectedUnirLineId={selectedUnirLineId}
         onClearFocusedUnirLine={handleClearFocusedUnirLine}
@@ -1554,6 +2317,7 @@ export default function MetroApp() {
         isFollowing={Boolean(
           followingVehicleId &&
             (followingVehicleId === selectedTrainId ||
+              followingVehicleId === selectedCpTrainId ||
               followingVehicleId === selectedStcpVehicleId ||
               followingVehicleId === selectedUnirVehicleId)
         )}
@@ -1618,6 +2382,15 @@ export default function MetroApp() {
         train={selectedTrain}
         activeTrains={activeTrains}
         focusedMetroLine={focusedMetroLine}
+        metroLineAlerts={metroLineAlerts}
+        cpStation={selectedCpStation}
+        cpDepartures={cpDepartures}
+        cpTrain={selectedCpTrain}
+        cpLiveItems={cpLiveItems}
+        cpLiveStatus={selectedCpLiveStatus}
+        activeCpTrains={activeCpTrains}
+        focusedCpLine={focusedCpLine}
+        simClockSec={simClockSec}
         stcpNetwork={stcpNetwork}
         unirNetwork={unirNetwork}
         stcpVehicle={selectedStcpVehicle}
@@ -1635,6 +2408,7 @@ export default function MetroApp() {
         isFollowing={Boolean(
           followingVehicleId &&
             (followingVehicleId === selectedTrainId ||
+              followingVehicleId === selectedCpTrainId ||
               followingVehicleId === selectedStcpVehicleId ||
               followingVehicleId === selectedUnirVehicleId)
         )}
@@ -1644,13 +2418,17 @@ export default function MetroApp() {
         onClearFocusedLine={
           mode === "metro"
             ? handleClearFocusedMetroLine
-            : mode === "stcp"
-              ? handleClearFocusedStcpLine
-              : handleClearFocusedUnirLine
+            : mode === "cp"
+              ? handleClearFocusedCpLine
+              : mode === "stcp"
+                ? handleClearFocusedStcpLine
+                : handleClearFocusedUnirLine
         }
         onFitFocusedLine={() => {
           if (mode === "metro" && focusedMetroLineId) {
             handleFitMetroLine(focusedMetroLineId);
+          } else if (mode === "cp" && focusedCpLineId) {
+            handleFitCpLine(focusedCpLineId);
           } else if (mode === "stcp" && selectedStcpLineId) {
             handleFitStcpLine(selectedStcpLineId);
           } else if (mode === "unir" && selectedUnirLineId) {
@@ -1658,15 +2436,25 @@ export default function MetroApp() {
           }
         }}
         onFocusMetroLine={handleFocusMetroLine}
+        onFocusCpLine={handleFocusCpLine}
         onFocusStcpLine={handleFocusStcpLine}
         onFocusUnirLine={handleFocusUnirLine}
+        stcpLastLiveMs={stcpLastLiveMs}
+        unirLastLiveMs={unirLastLiveMs}
         favoriteIds={favoriteIds}
+        favoriteLineIds={favoriteLineIds}
         onToggleFavorite={handleToggleFavorite}
+        onToggleLineFavorite={handleToggleLineFavorite}
         onClose={clearAllSelections}
         onSelectTrain={handleSelectTrain}
         onSelectStation={(id) => {
           const st = stationMap.get(id);
           if (st) handlePickStation(st);
+        }}
+        onSelectCpTrain={handleSelectCpTrain}
+        onSelectCpStation={(id) => {
+          const st = cpStationMap.get(id);
+          if (st) handlePickCpStation(st);
         }}
         onSelectStcpVehicle={handleSelectStcpVehicle}
         onPickStcpStopById={handlePickStcpStopById}
@@ -1696,8 +2484,18 @@ export default function MetroApp() {
         onToggle3D={handleToggle3D}
         onToggleTheme={handleToggleTheme}
         onCenterPorto={handleCenterPorto}
+        visitCount={visitCount}
+        onOpenAbout={() => setAboutOpen(true)}
         isSheetOpen={isSheetOpen}
       />
+
+      <AboutModal
+        open={aboutOpen}
+        visitCount={visitCount}
+        onClose={() => setAboutOpen(false)}
+      />
+
+      <SplashScreen mapReady={mapReady} />
 
       {geoNotice && (
         <div className="fixed bottom-20 left-1/2 z-40 -translate-x-1/2 rounded-full border border-amber-200 bg-white/95 px-4 py-2 text-xs font-semibold text-amber-800 shadow-lg backdrop-blur-md dark:border-amber-800 dark:bg-slate-900/95 dark:text-amber-300">

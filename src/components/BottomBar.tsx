@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Box, Loader2, LocateFixed, Moon, Navigation, Sun } from "lucide-react";
+import { Box, Heart, Info, Loader2, LocateFixed, Moon, Navigation, Sun } from "lucide-react";
 import { formatClockShort, isMetroServiceOpen } from "@/lib/time";
 import type { BusDataSource, TransitMode } from "@/types/bus";
 
@@ -24,6 +24,8 @@ interface BottomBarProps {
   onToggle3D: () => void;
   onToggleTheme: () => void;
   onCenterPorto: () => void;
+  visitCount: number | null;
+  onOpenAbout: () => void;
   isSheetOpen: boolean;
 }
 
@@ -46,6 +48,8 @@ export default function BottomBar({
   onToggle3D,
   onToggleTheme,
   onCenterPorto,
+  visitCount,
+  onOpenAbout,
   isSheetOpen,
 }: BottomBarProps) {
   const [nowMs, setNowMs] = useState<number | null>(null);
@@ -110,7 +114,9 @@ export default function BottomBar({
       ? isMetroOpen
         ? "bg-sky-500"
         : "bg-slate-400"
-      : mode === "unir"
+      : mode === "cp"
+        ? "bg-[#006A4E]"
+        : mode === "unir"
         ? unirLineCount === 0
           ? "bg-slate-400"
           : isUnirStale
@@ -146,15 +152,17 @@ export default function BottomBar({
         bottom: "max(1rem, env(safe-area-inset-bottom))",
       }}
     >
-      <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-black/8 bg-white/92 p-1.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl sm:gap-2 dark:border-white/10 dark:bg-slate-900/90 dark:shadow-black/40">
+      <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-black/8 bg-white/92 p-1 shadow-xl shadow-slate-900/10 backdrop-blur-xl sm:gap-2 sm:p-1.5 dark:border-white/10 dark:bg-slate-900/90 dark:shadow-black/40">
         <button
           type="button"
           onClick={onFindNearest}
           disabled={locating}
           title={
-            mode === "metro" ? "Estação mais próxima" : "Paragem mais próxima"
+            mode === "metro" || mode === "cp"
+              ? "Estação mais próxima"
+              : "Paragem mais próxima"
           }
-          className="flex h-9 items-center gap-1.5 rounded-full bg-slate-900 px-3 text-xs font-semibold text-white shadow-sm transition-all hover:bg-slate-800 active:scale-95 disabled:opacity-70 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+          className="flex h-9 items-center gap-1.5 rounded-full bg-slate-900 px-2.5 text-xs font-semibold text-white shadow-sm transition-all hover:bg-slate-800 active:scale-95 disabled:opacity-70 sm:px-3 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
         >
           {locating ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400 dark:text-sky-600" />
@@ -162,7 +170,9 @@ export default function BottomBar({
             <Navigation className="h-3.5 w-3.5 text-sky-400 dark:text-sky-600" />
           )}
           <span className="hidden whitespace-nowrap sm:inline">
-            {mode === "metro" ? "Estação mais próxima" : "Paragem mais próxima"}
+            {mode === "metro" || mode === "cp"
+              ? "Estação mais próxima"
+              : "Paragem mais próxima"}
           </span>
         </button>
 
@@ -171,7 +181,7 @@ export default function BottomBar({
           onClick={onCenterPorto}
           title="Centrar no Porto"
           aria-label="Centrar no Porto"
-          className="flex h-9 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-xs font-semibold text-slate-800 ring-1 ring-slate-200 transition-all hover:bg-slate-200 active:scale-95 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-700"
+          className="flex h-9 items-center gap-1.5 rounded-full bg-slate-100 px-2.5 text-xs font-semibold text-slate-800 ring-1 ring-slate-200 transition-all hover:bg-slate-200 active:scale-95 sm:px-3 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-700"
         >
           <LocateFixed className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
           <span className="hidden whitespace-nowrap md:inline">
@@ -179,7 +189,7 @@ export default function BottomBar({
           </span>
         </button>
 
-        <span className="px-1 font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100">
+        <span className="px-1 font-mono text-[13px] font-bold tabular-nums text-slate-900 sm:text-sm dark:text-slate-100">
           {simClockSec !== null ? formatClockShort(simClockSec) : "--:--"}
         </span>
 
@@ -200,6 +210,13 @@ export default function BottomBar({
               ) : (
                 "Serviço encerrado (06:00–01:00)"
               )
+            ) : mode === "cp" ? (
+              <>
+                <span className="hidden xl:inline">
+                  Por horário · CP Urbanos do Porto
+                </span>
+                <span className="xl:hidden">Por horário · CP</span>
+              </>
             ) : mode === "unir" ? (
               unirLineCount === 0 ? (
                 "UNIR · Aguarda GTFS"
@@ -260,6 +277,23 @@ export default function BottomBar({
             )}
           </span>
         </div>
+
+        <button
+          type="button"
+          onClick={onOpenAbout}
+          title="Sobre esta app"
+          aria-label="Sobre esta app"
+          className="flex h-9 items-center gap-1.5 rounded-full bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition-all hover:bg-slate-200 active:scale-95 sm:px-3 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-700"
+        >
+          <Info className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+          <span className="hidden whitespace-nowrap sm:inline">Sobre</span>
+          {visitCount !== null && (
+            <span className="hidden items-center gap-1 border-l border-slate-300/80 pl-2 text-[11px] font-medium text-rose-600 tabular-nums lg:inline-flex dark:border-slate-600 dark:text-rose-400">
+              <Heart className="h-3 w-3 fill-rose-500 text-rose-500" />
+              {visitCount.toLocaleString("pt-PT")} visitantes &lt;3
+            </span>
+          )}
+        </button>
 
         <button
           type="button"

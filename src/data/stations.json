@@ -2,8 +2,8 @@
   {
     "id": "estadio_dragao",
     "name": "Estádio do Dragão",
-    "lat": 41.16048,
-    "lng": -8.58195,
+    "lat": 41.16072,
+    "lng": -8.582416,
     "lines": [
       "A",
       "B",
@@ -15,8 +15,8 @@
   {
     "id": "campanha",
     "name": "Campanhã",
-    "lat": 41.15064,
-    "lng": -8.58562,
+    "lat": 41.15054,
+    "lng": -8.586245,
     "lines": [
       "A",
       "B",
@@ -29,8 +29,8 @@
   {
     "id": "heroismo",
     "name": "Heroísmo",
-    "lat": 41.14658,
-    "lng": -8.59315,
+    "lat": 41.1467,
+    "lng": -8.592978,
     "lines": [
       "A",
       "B",
@@ -43,8 +43,8 @@
   {
     "id": "campo_24_agosto",
     "name": "Campo 24 de Agosto",
-    "lat": 41.14893,
-    "lng": -8.59881,
+    "lat": 41.1488,
+    "lng": -8.598349,
     "lines": [
       "A",
       "B",
@@ -57,8 +57,8 @@
   {
     "id": "bolhao",
     "name": "Bolhão",
-    "lat": 41.14998,
-    "lng": -8.60618,
+    "lat": 41.14978,
+    "lng": -8.605901,
     "lines": [
       "A",
       "B",
@@ -71,8 +71,8 @@
   {
     "id": "trindade",
     "name": "Trindade",
-    "lat": 41.15188,
-    "lng": -8.60986,
+    "lat": 41.15228,
+    "lng": -8.609299,
     "lines": [
       "A",
       "B",
@@ -87,8 +87,8 @@
   {
     "id": "lapa",
     "name": "Lapa",
-    "lat": 41.15742,
-    "lng": -8.61715,
+    "lat": 41.15711,
+    "lng": -8.616723,
     "lines": [
       "A",
       "B",
@@ -102,8 +102,8 @@
   {
     "id": "carolina_michaelis",
     "name": "Carolina Michaelis",
-    "lat": 41.15855,
-    "lng": -8.62235,
+    "lat": 41.15858,
+    "lng": -8.622246,
     "lines": [
       "A",
       "B",
@@ -117,8 +117,8 @@
   {
     "id": "casa_musica",
     "name": "Casa da Música",
-    "lat": 41.16048,
-    "lng": -8.62902,
+    "lat": 41.16058,
+    "lng": -8.628282,
     "lines": [
       "A",
       "B",
@@ -132,8 +132,8 @@
   {
     "id": "francos",
     "name": "Francos",
-    "lat": 41.16565,
-    "lng": -8.63682,
+    "lat": 41.16555,
+    "lng": -8.636347,
     "lines": [
       "A",
       "B",
@@ -147,8 +147,8 @@
   {
     "id": "ramalde",
     "name": "Ramalde",
-    "lat": 41.17268,
-    "lng": -8.64272,
+    "lat": 41.17296,
+    "lng": -8.641766,
     "lines": [
       "A",
       "B",
@@ -162,8 +162,8 @@
   {
     "id": "viso",
     "name": "Viso",
-    "lat": 41.17812,
-    "lng": -8.64762,
+    "lat": 41.17725,
+    "lng": -8.646498,
     "lines": [
       "A",
       "B",
@@ -177,8 +177,8 @@
   {
     "id": "sete_bicas",
     "name": "Sete Bicas",
-    "lat": 41.18285,
-    "lng": -8.65125,
+    "lat": 41.18242,
+    "lng": -8.652149,
     "lines": [
       "A",
       "B",
@@ -192,8 +192,8 @@
   {
     "id": "senhora_hora",
     "name": "Senhora da Hora",
-    "lat": 41.18792,
-    "lng": -8.65432,
+    "lat": 41.1881,
+    "lng": -8.654466,
     "lines": [
       "A",
       "B",
@@ -207,8 +207,8 @@
   {
     "id": "vasco_gama",
     "name": "Vasco da Gama",
-    "lat": 41.18735,
-    "lng": -8.66262,
+    "lat": 41.19024,
+    "lng": -8.661037,
     "lines": [
       "A"
     ],
@@ -218,8 +218,8 @@
   {
     "id": "estadio_mar",
     "name": "Estádio do Mar",
-    "lat": 41.18468,
-    "lng": -8.67082,
+    "lat": 41.18577,
+    "lng": -8.661189,
     "lines": [
       "A"
     ],
@@ -229,8 +229,8 @@
   {
     "id": "pedro_hispano",
     "name": "Pedro Hispano",
-    "lat": 41.18195,
-    "lng": -8.67665,
+    "lat": 41.18038,
+    "lng": -8.666232,
     "lines": [
       "A"
     ],
@@ -240,8 +240,8 @@
   {
     "id": "parque_real",
     "name": "Parque de Real",
-    "lat": 41.18065,
-    "lng": -8.68152,
+    "lat": 41.17911,
+    "lng": -8.673546,
     "lines": [
       "A"
     ],
@@ -251,8 +251,8 @@
   {
     "id": "camara_matosinhos",
     "name": "Câmara de Matosinhos",
-    "lat": 41.18218,
-    "lng": -8.68818,
+    "lat": 41.1807,
+    "lng": -8.681227,
     "lines": [
       "A"
     ],
@@ -262,8 +262,8 @@
   {
     "id": "matosinhos_sul",
     "name": "Matosinhos Sul",
-    "lat": 41.17635,
-    "lng": -8.68978,
+    "lat": 41.18017,
+    "lng": -8.688553,
     "lines": [
       "A"
     ],
@@ -273,8 +273,8 @@
   {
     "id": "brito_capelo",
     "name": "Brito Capelo",
-    "lat": 41.17972,
-    "lng": -8.69395,
+    "lat": 41.18391,
+    "lng": -8.691469,
     "lines": [
       "A"
     ],
@@ -284,8 +284,8 @@
   {
     "id": "mercado",
     "name": "Mercado",
-    "lat": 41.18562,
-    "lng": -8.69298,
+    "lat": 41.18748,
+    "lng": -8.693391,
     "lines": [
       "A"
     ],
@@ -295,8 +295,8 @@
   {
     "id": "senhor_matosinhos",
     "name": "Senhor de Matosinhos",
-    "lat": 41.18868,
-    "lng": -8.68528,
+    "lat": 41.18821,
+    "lng": -8.685123,
     "lines": [
       "A"
     ],
@@ -306,8 +306,8 @@
   {
     "id": "fonte_cuco",
     "name": "Fonte do Cuco",
-    "lat": 41.19665,
-    "lng": -8.65268,
+    "lat": 41.19416,
+    "lng": -8.655771,
     "lines": [
       "B",
       "C",
@@ -319,8 +319,8 @@
   {
     "id": "custoias",
     "name": "Custóias",
-    "lat": 41.20368,
-    "lng": -8.64945,
+    "lat": 41.20029,
+    "lng": -8.655559,
     "lines": [
       "B",
       "E"
@@ -331,8 +331,8 @@
   {
     "id": "esposade",
     "name": "Esposade",
-    "lat": 41.21025,
-    "lng": -8.64682,
+    "lat": 41.21607,
+    "lng": -8.654541,
     "lines": [
       "B",
       "E"
@@ -343,8 +343,8 @@
   {
     "id": "crestins",
     "name": "Crestins",
-    "lat": 41.21795,
-    "lng": -8.64415,
+    "lat": 41.23301,
+    "lng": -8.656593,
     "lines": [
       "B",
       "E"
@@ -355,8 +355,8 @@
   {
     "id": "verdes",
     "name": "Verdes",
-    "lat": 41.22668,
-    "lng": -8.64905,
+    "lat": 41.23825,
+    "lng": -8.658212,
     "lines": [
       "B",
       "E"
@@ -367,8 +367,8 @@
   {
     "id": "botica",
     "name": "Botica",
-    "lat": 41.23565,
-    "lng": -8.66262,
+    "lat": 41.23752,
+    "lng": -8.665208,
     "lines": [
       "E"
     ],
@@ -378,8 +378,8 @@
   {
     "id": "aeroporto",
     "name": "Aeroporto",
-    "lat": 41.23718,
-    "lng": -8.67042,
+    "lat": 41.23708,
+    "lng": -8.669442,
     "lines": [
       "E"
     ],
@@ -389,8 +389,8 @@
   {
     "id": "pedras_rubras",
     "name": "Pedras Rubras",
-    "lat": 41.24148,
-    "lng": -8.66125,
+    "lat": 41.24623,
+    "lng": -8.661807,
     "lines": [
       "B"
     ],
@@ -400,8 +400,8 @@
   {
     "id": "lidador",
     "name": "Lidador",
-    "lat": 41.24852,
-    "lng": -8.66812,
+    "lat": 41.25495,
+    "lng": -8.668018,
     "lines": [
       "B"
     ],
@@ -411,8 +411,8 @@
   {
     "id": "vilar_pinheiro",
     "name": "Vilar do Pinheiro",
-    "lat": 41.25712,
-    "lng": -8.67892,
+    "lat": 41.2703,
+    "lng": -8.679515,
     "lines": [
       "B"
     ],
@@ -422,8 +422,8 @@
   {
     "id": "modivas_sul",
     "name": "Modivas Sul",
-    "lat": 41.27385,
-    "lng": -8.69145,
+    "lat": 41.28525,
+    "lng": -8.693703,
     "lines": [
       "B"
     ],
@@ -433,8 +433,8 @@
   {
     "id": "modivas_centro",
     "name": "Modivas Centro",
-    "lat": 41.28162,
-    "lng": -8.69682,
+    "lat": 41.29368,
+    "lng": -8.699238,
     "lines": [
       "B"
     ],
@@ -444,8 +444,8 @@
   {
     "id": "vc_vilar",
     "name": "Vila Chã",
-    "lat": 41.29485,
-    "lng": -8.71248,
+    "lat": 41.30049,
+    "lng": -8.704004,
     "lines": [
       "B"
     ],
@@ -455,8 +455,8 @@
   {
     "id": "mindelo",
     "name": "Mindelo",
-    "lat": 41.31228,
-    "lng": -8.72355,
+    "lat": 41.31508,
+    "lng": -8.714209,
     "lines": [
       "B"
     ],
@@ -466,8 +466,8 @@
   {
     "id": "espaco_natureza",
     "name": "Espaço Natureza",
-    "lat": 41.32042,
-    "lng": -8.72612,
+    "lat": 41.32122,
+    "lng": -8.718681,
     "lines": [
       "B"
     ],
@@ -477,8 +477,8 @@
   {
     "id": "varziela",
     "name": "Varziela",
-    "lat": 41.33182,
-    "lng": -8.72845,
+    "lat": 41.33422,
+    "lng": -8.720721,
     "lines": [
       "B"
     ],
@@ -488,8 +488,8 @@
   {
     "id": "arvore",
     "name": "Árvore",
-    "lat": 41.34015,
-    "lng": -8.73222,
+    "lat": 41.3404,
+    "lng": -8.725555,
     "lines": [
       "B"
     ],
@@ -499,8 +499,8 @@
   {
     "id": "azurara",
     "name": "Azurara",
-    "lat": 41.34695,
-    "lng": -8.73938,
+    "lat": 41.34597,
+    "lng": -8.728122,
     "lines": [
       "B"
     ],
@@ -510,8 +510,8 @@
   {
     "id": "santa_clara",
     "name": "Santa Clara",
-    "lat": 41.35185,
-    "lng": -8.74532,
+    "lat": 41.35398,
+    "lng": -8.735826,
     "lines": [
       "B"
     ],
@@ -521,8 +521,8 @@
   {
     "id": "vila_do_conde",
     "name": "Vila do Conde",
-    "lat": 41.35782,
-    "lng": -8.74848,
+    "lat": 41.3591,
+    "lng": -8.73987,
     "lines": [
       "B"
     ],
@@ -532,8 +532,8 @@
   {
     "id": "portas_fronhas",
     "name": "Portas Fronhas",
-    "lat": 41.36462,
-    "lng": -8.75245,
+    "lat": 41.36895,
+    "lng": -8.749558,
     "lines": [
       "B"
     ],
@@ -543,8 +543,8 @@
   {
     "id": "sao_bras",
     "name": "São Brás",
-    "lat": 41.37095,
-    "lng": -8.75565,
+    "lat": 41.37346,
+    "lng": -8.754122,
     "lines": [
       "B"
     ],
@@ -554,8 +554,8 @@
   {
     "id": "povoa_varzim",
     "name": "Póvoa de Varzim",
-    "lat": 41.37828,
-    "lng": -8.75912,
+    "lat": 41.37812,
+    "lng": -8.758081,
     "lines": [
       "B"
     ],
@@ -565,8 +565,8 @@
   {
     "id": "candido_reis",
     "name": "Cândido dos Reis",
-    "lat": 41.19822,
-    "lng": -8.64585,
+    "lat": 41.2007,
+    "lng": -8.649703,
     "lines": [
       "C"
     ],
@@ -576,8 +576,8 @@
   {
     "id": "piedade",
     "name": "Piedade",
-    "lat": 41.20438,
-    "lng": -8.64062,
+    "lat": 41.20823,
+    "lng": -8.647122,
     "lines": [
       "C"
     ],
@@ -587,8 +587,8 @@
   {
     "id": "araujo",
     "name": "Araújo",
-    "lat": 41.21165,
-    "lng": -8.63452,
+    "lat": 41.21691,
+    "lng": -8.640978,
     "lines": [
       "C"
     ],
@@ -598,8 +598,8 @@
   {
     "id": "custio",
     "name": "Custió",
-    "lat": 41.21792,
-    "lng": -8.63118,
+    "lat": 41.22234,
+    "lng": -8.638996,
     "lines": [
       "C"
     ],
@@ -609,8 +609,8 @@
   {
     "id": "parque_maia",
     "name": "Parque Maia",
-    "lat": 41.22792,
-    "lng": -8.62518,
+    "lat": 41.22902,
+    "lng": -8.626897,
     "lines": [
       "C"
     ],
@@ -620,8 +620,8 @@
   {
     "id": "forum_maia",
     "name": "Fórum Maia",
-    "lat": 41.23368,
-    "lng": -8.62168,
+    "lat": 41.23463,
+    "lng": -8.623937,
     "lines": [
       "C"
     ],
@@ -631,8 +631,8 @@
   {
     "id": "zona_industrial",
     "name": "Zona Industrial",
-    "lat": 41.24212,
-    "lng": -8.62115,
+    "lat": 41.24397,
+    "lng": -8.628555,
     "lines": [
       "C"
     ],
@@ -642,8 +642,8 @@
   {
     "id": "mandim",
     "name": "Mandim",
-    "lat": 41.25128,
-    "lng": -8.62218,
+    "lat": 41.25358,
+    "lng": -8.628308,
     "lines": [
       "C"
     ],
@@ -653,8 +653,8 @@
   {
     "id": "castelo_maia",
     "name": "Castêlo da Maia",
-    "lat": 41.26345,
-    "lng": -8.62035,
+    "lat": 41.26275,
+    "lng": -8.616986,
     "lines": [
       "C"
     ],
@@ -664,8 +664,8 @@
   {
     "id": "ismai",
     "name": "ISMAI",
-    "lat": 41.26992,
-    "lng": -8.61768,
+    "lat": 41.26891,
+    "lng": -8.615387,
     "lines": [
       "C"
     ],
@@ -675,8 +675,8 @@
   {
     "id": "hospital_sao_joao",
     "name": "Hospital São João",
-    "lat": 41.18288,
-    "lng": -8.60198,
+    "lat": 41.18326,
+    "lng": -8.60224,
     "lines": [
       "D"
     ],
@@ -686,8 +686,8 @@
   {
     "id": "ipo",
     "name": "IPO",
-    "lat": 41.18185,
-    "lng": -8.60612,
+    "lat": 41.18125,
+    "lng": -8.604521,
     "lines": [
       "D"
     ],
@@ -697,8 +697,8 @@
   {
     "id": "polo_universitario",
     "name": "Pólo Universitário",
-    "lat": 41.17438,
-    "lng": -8.60418,
+    "lat": 41.17425,
+    "lng": -8.603607,
     "lines": [
       "D"
     ],
@@ -708,8 +708,8 @@
   {
     "id": "salgueiros",
     "name": "Salgueiros",
-    "lat": 41.16952,
-    "lng": -8.60412,
+    "lat": 41.16969,
+    "lng": -8.598744,
     "lines": [
       "D"
     ],
@@ -719,8 +719,8 @@
   {
     "id": "combatentes",
     "name": "Combatentes",
-    "lat": 41.16565,
-    "lng": -8.60542,
+    "lat": 41.1653,
+    "lng": -8.598464,
     "lines": [
       "D"
     ],
@@ -730,8 +730,8 @@
   {
     "id": "marques",
     "name": "Marquês",
-    "lat": 41.16132,
-    "lng": -8.60428,
+    "lat": 41.16112,
+    "lng": -8.604272,
     "lines": [
       "D"
     ],
@@ -741,8 +741,8 @@
   {
     "id": "faria_guimaraes",
     "name": "Faria Guimarães",
-    "lat": 41.15715,
-    "lng": -8.60958,
+    "lat": 41.15722,
+    "lng": -8.609141,
     "lines": [
       "D"
     ],
@@ -752,8 +752,8 @@
   {
     "id": "aliados",
     "name": "Aliados",
-    "lat": 41.14862,
-    "lng": -8.61082,
+    "lat": 41.14858,
+    "lng": -8.610945,
     "lines": [
       "D"
     ],
@@ -763,8 +763,8 @@
   {
     "id": "sao_bento",
     "name": "São Bento",
-    "lat": 41.14535,
-    "lng": -8.61028,
+    "lat": 41.14494,
+    "lng": -8.610815,
     "lines": [
       "D"
     ],
@@ -774,8 +774,8 @@
   {
     "id": "jardim_morro",
     "name": "Jardim do Morro",
-    "lat": 41.13762,
-    "lng": -8.60918,
+    "lat": 41.13764,
+    "lng": -8.608646,
     "lines": [
       "D"
     ],
@@ -785,8 +785,8 @@
   {
     "id": "general_torres",
     "name": "General Torres",
-    "lat": 41.13325,
-    "lng": -8.60795,
+    "lat": 41.13387,
+    "lng": -8.607489,
     "lines": [
       "D"
     ],
@@ -796,8 +796,8 @@
   {
     "id": "camara_gaia",
     "name": "Câmara de Gaia",
-    "lat": 41.12938,
-    "lng": -8.60598,
+    "lat": 41.12967,
+    "lng": -8.606116,
     "lines": [
       "D"
     ],
@@ -807,8 +807,8 @@
   {
     "id": "joao_deus",
     "name": "João de Deus",
-    "lat": 41.12572,
-    "lng": -8.60575,
+    "lat": 41.12606,
+    "lng": -8.605627,
     "lines": [
       "D"
     ],
@@ -818,8 +818,8 @@
   {
     "id": "dom_joao_ii",
     "name": "D. João II",
-    "lat": 41.12028,
-    "lng": -8.60582,
+    "lat": 41.11966,
+    "lng": -8.60623,
     "lines": [
       "D"
     ],
@@ -829,8 +829,8 @@
   {
     "id": "santo_ovidio",
     "name": "Santo Ovídio",
-    "lat": 41.11572,
-    "lng": -8.60638,
+    "lat": 41.11555,
+    "lng": -8.606555,
     "lines": [
       "D"
     ],
@@ -840,8 +840,8 @@
   {
     "id": "manuel_leao",
     "name": "Manuel Leão",
-    "lat": 41.10952,
-    "lng": -8.59985,
+    "lat": 41.11066,
+    "lng": -8.599958,
     "lines": [
       "D"
     ],
@@ -851,8 +851,8 @@
   {
     "id": "hospital_santos_silva",
     "name": "Hospital Santos Silva",
-    "lat": 41.10868,
-    "lng": -8.59192,
+    "lat": 41.10576,
+    "lng": -8.591075,
     "lines": [
       "D"
     ],
@@ -862,8 +862,8 @@
   {
     "id": "vila_este",
     "name": "Vila d'Este",
-    "lat": 41.10812,
-    "lng": -8.58355,
+    "lat": 41.09872,
+    "lng": -8.588716,
     "lines": [
       "D"
     ],
@@ -873,8 +873,8 @@
   {
     "id": "contumil",
     "name": "Contumil",
-    "lat": 41.16618,
-    "lng": -8.57428,
+    "lat": 41.16571,
+    "lng": -8.578639,
     "lines": [
       "F"
     ],
@@ -884,8 +884,8 @@
   {
     "id": "nasoni",
     "name": "Nasoni",
-    "lat": 41.16955,
-    "lng": -8.56782,
+    "lat": 41.17077,
+    "lng": -8.577317,
     "lines": [
       "F"
     ],
@@ -895,8 +895,8 @@
   {
     "id": "nau_vitoria",
     "name": "Nau Vitória",
-    "lat": 41.17292,
-    "lng": -8.56085,
+    "lat": 41.17412,
+    "lng": -8.573534,
     "lines": [
       "F"
     ],
@@ -906,8 +906,8 @@
   {
     "id": "levada",
     "name": "Levada",
-    "lat": 41.17635,
-    "lng": -8.55465,
+    "lat": 41.17576,
+    "lng": -8.56212,
     "lines": [
       "F"
     ],
@@ -917,8 +917,8 @@
   {
     "id": "rio_tinto",
     "name": "Rio Tinto",
-    "lat": 41.17958,
-    "lng": -8.54998,
+    "lat": 41.17942,
+    "lng": -8.560264,
     "lines": [
       "F"
     ],
@@ -928,8 +928,8 @@
   {
     "id": "campainha",
     "name": "Campainha",
-    "lat": 41.18182,
-    "lng": -8.54185,
+    "lat": 41.18345,
+    "lng": -8.553955,
     "lines": [
       "F"
     ],
@@ -939,8 +939,8 @@
   {
     "id": "baguim",
     "name": "Baguim",
-    "lat": 41.18192,
-    "lng": -8.53268,
+    "lat": 41.18557,
+    "lng": -8.545892,
     "lines": [
       "F"
     ],
@@ -950,8 +950,8 @@
   {
     "id": "carreira",
     "name": "Carreira",
-    "lat": 41.17865,
-    "lng": -8.52452,
+    "lat": 41.17982,
+    "lng": -8.543604,
     "lines": [
       "F"
     ],
@@ -961,8 +961,8 @@
   {
     "id": "venda_nova",
     "name": "Venda Nova",
-    "lat": 41.17538,
-    "lng": -8.51672,
+    "lat": 41.17516,
+    "lng": -8.541962,
     "lines": [
       "F"
     ],
@@ -972,8 +972,8 @@
   {
     "id": "fanzeres",
     "name": "Fânzeres",
-    "lat": 41.17218,
-    "lng": -8.50828,
+    "lat": 41.1713,
+    "lng": -8.542938,
     "lines": [
       "F"
     ],

@@ -17,20 +17,29 @@ import {
   PORTO_CENTER,
   stationMap,
 } from "@/lib/metro-engine";
-import type { BusNetwork } from "@/lib/bus-engine";
+import type { BusNetwork, PreviousVehicleSnapshot } from "@/lib/bus-engine";
+import {
+  computeActiveCpTrains,
+  cpLineMap,
+  cpStationMap,
+} from "@/lib/cp-engine";
 import {
   buildBusLinesGeoJson,
   buildBusStopsGeoJson,
   buildBusVehiclesGeoJson,
+  buildCpStationsGeoJson,
+  buildCpTrainsPointsGeoJson,
   buildStationsGeoJson,
   buildTrainsPointsGeoJson,
   buildUserLocationGeoJson,
 } from "@/lib/map-geojson";
+import type { ActiveCpTrain, CpLineId } from "@/types/cp";
 import {
   ensureTransitLayers,
   handleMissingBadgeImage,
   syncLayerVisibility,
 } from "@/lib/map-layers";
+import type { NetworkVisibility } from "@/lib/transit-3d-layer";
 import type {
   ActiveTrain,
   FitBoundsRequest,
@@ -49,10 +58,16 @@ import type { UnirGroupId } from "@/types/unir";
 
 interface MetroMapProps {
   mode: TransitMode;
+  networkVisibility: NetworkVisibility;
   theme: "light" | "dark";
   visibleLines: Set<LineId>;
+  extraMetroStationIds?: Set<string>;
+  visibleCpLines: Set<CpLineId>;
+  extraCpStationIds?: Set<string>;
   visibleStcpLines: Set<string>;
+  extraStcpStopIds?: Set<string>;
   visibleUnirLines: Set<string>;
+  extraUnirStopIds?: Set<string>;
   stcpNetwork: BusNetwork<StcpGroupId> | null;
   unirNetwork: BusNetwork<UnirGroupId> | null;
   liveStcpVehicles: RawLiveBusVehicle[];
@@ -63,6 +78,8 @@ interface MetroMapProps {
   unirSource: BusDataSource;
   selectedStationId: string | null;
   selectedTrainId: string | null;
+  selectedCpStationId: string | null;
+  selectedCpTrainId: string | null;
   selectedStcpVehicleId: string | null;
   selectedStcpStopId: string | null;
   selectedUnirVehicleId: string | null;
@@ -72,8 +89,11 @@ interface MetroMapProps {
   is3D: boolean;
   flyToRequest: FlyToRequest | null;
   fitBoundsRequest: FitBoundsRequest | null;
+  onMapReady?: () => void;
   onSelectStation: (stationId: string) => void;
   onSelectTrain: (trainId: string) => void;
+  onSelectCpStation: (stationId: string) => void;
+  onSelectCpTrain: (trainId: string) => void;
   onSelectStcpVehicle: (vehicleId: string) => void;
   onSelectStcpStop: (stopId: string) => void;
   onSelectUnirVehicle: (vehicleId: string) => void;
@@ -81,6 +101,7 @@ interface MetroMapProps {
   onStopFollowing: () => void;
   onClearSelection: () => void;
   onTick: (simSec: number, trains: ActiveTrain[]) => void;
+  onCpTick: (simSec: number, trains: ActiveCpTrain[]) => void;
   onStcpTick: (
     simSec: number,
     vehicles: BusVehicle[],
@@ -132,10 +153,16 @@ interface FloatingLabelContent {
 
 export default function MetroMap({
   mode,
+  networkVisibility,
   theme,
   visibleLines,
+  extraMetroStationIds,
+  visibleCpLines,
+  extraCpStationIds,
   visibleStcpLines,
+  extraStcpStopIds,
   visibleUnirLines,
+  extraUnirStopIds,
   stcpNetwork,
   unirNetwork,
   liveStcpVehicles,
@@ -146,6 +173,8 @@ export default function MetroMap({
   unirSource,
   selectedStationId,
   selectedTrainId,
+  selectedCpStationId,
+  selectedCpTrainId,
   selectedStcpVehicleId,
   selectedStcpStopId,
   selectedUnirVehicleId,
@@ -155,8 +184,11 @@ export default function MetroMap({
   is3D,
   flyToRequest,
   fitBoundsRequest,
+  onMapReady,
   onSelectStation,
   onSelectTrain,
+  onSelectCpStation,
+  onSelectCpTrain,
   onSelectStcpVehicle,
   onSelectStcpStop,
   onSelectUnirVehicle,
@@ -164,6 +196,7 @@ export default function MetroMap({
   onStopFollowing,
   onClearSelection,
   onTick,
+  onCpTick,
   onStcpTick,
   onUnirTick,
 }: MetroMapProps) {
@@ -176,11 +209,17 @@ export default function MetroMap({
   const lastFloatingKeyRef = useRef<string>("");
 
   const modeRef = useRef(mode);
+  const networkVisibilityRef = useRef(networkVisibility);
   const themeRef = useRef(theme);
   const is3DRef = useRef(is3D);
   const visibleLinesRef = useRef(visibleLines);
+  const extraMetroStationIdsRef = useRef(extraMetroStationIds);
+  const visibleCpLinesRef = useRef(visibleCpLines);
+  const extraCpStationIdsRef = useRef(extraCpStationIds);
   const visibleStcpLinesRef = useRef(visibleStcpLines);
+  const extraStcpStopIdsRef = useRef(extraStcpStopIds);
   const visibleUnirLinesRef = useRef(visibleUnirLines);
+  const extraUnirStopIdsRef = useRef(extraUnirStopIds);
   const stcpNetworkRef = useRef(stcpNetwork);
   const unirNetworkRef = useRef(unirNetwork);
   const liveStcpVehiclesRef = useRef(liveStcpVehicles);
@@ -191,6 +230,8 @@ export default function MetroMap({
   const unirSourceRef = useRef(unirSource);
   const selectedStationRef = useRef(selectedStationId);
   const selectedTrainRef = useRef(selectedTrainId);
+  const selectedCpStationRef = useRef(selectedCpStationId);
+  const selectedCpTrainRef = useRef(selectedCpTrainId);
   const selectedStcpVehicleRef = useRef(selectedStcpVehicleId);
   const selectedStcpStopRef = useRef(selectedStcpStopId);
   const selectedUnirVehicleRef = useRef(selectedUnirVehicleId);
@@ -202,24 +243,29 @@ export default function MetroMap({
   const hoveredVehicleRef = useRef<string | null>(null);
   const simSecRef = useRef<number>(0);
   const activeTrainsRef = useRef<ActiveTrain[]>([]);
+  const activeCpTrainsRef = useRef<ActiveCpTrain[]>([]);
   const activeStcpRef = useRef<BusVehicle[]>([]);
   const activeUnirRef = useRef<BusVehicle[]>([]);
-  const prevStcpPositionsRef = useRef<Map<string, { lat: number; lng: number }>>(
+  const prevStcpPositionsRef = useRef<Map<string, PreviousVehicleSnapshot>>(
     new Map()
   );
   const lastRenderedStcpRef = useRef<BusVehicle[]>([]);
   const prevPollMsRef = useRef<number>(0);
-  const prevUnirPositionsRef = useRef<Map<string, { lat: number; lng: number }>>(
+  const prevUnirPositionsRef = useRef<Map<string, PreviousVehicleSnapshot>>(
     new Map()
   );
   const lastRenderedUnirRef = useRef<BusVehicle[]>([]);
   const prevUnirPollMsRef = useRef<number>(0);
 
+  const onMapReadyRef = useRef(onMapReady);
   const onTickRef = useRef(onTick);
+  const onCpTickRef = useRef(onCpTick);
   const onStcpTickRef = useRef(onStcpTick);
   const onUnirTickRef = useRef(onUnirTick);
   const onSelectStationRef = useRef(onSelectStation);
   const onSelectTrainRef = useRef(onSelectTrain);
+  const onSelectCpStationRef = useRef(onSelectCpStation);
+  const onSelectCpTrainRef = useRef(onSelectCpTrain);
   const onSelectStcpVehicleRef = useRef(onSelectStcpVehicle);
   const onSelectStcpStopRef = useRef(onSelectStcpStop);
   const onSelectUnirVehicleRef = useRef(onSelectUnirVehicle);
@@ -239,6 +285,9 @@ export default function MetroMap({
     modeRef.current = mode;
   }, [mode]);
   useEffect(() => {
+    networkVisibilityRef.current = networkVisibility;
+  }, [networkVisibility]);
+  useEffect(() => {
     themeRef.current = theme;
   }, [theme]);
   useEffect(() => {
@@ -248,11 +297,26 @@ export default function MetroMap({
     visibleLinesRef.current = visibleLines;
   }, [visibleLines]);
   useEffect(() => {
+    extraMetroStationIdsRef.current = extraMetroStationIds;
+  }, [extraMetroStationIds]);
+  useEffect(() => {
+    visibleCpLinesRef.current = visibleCpLines;
+  }, [visibleCpLines]);
+  useEffect(() => {
+    extraCpStationIdsRef.current = extraCpStationIds;
+  }, [extraCpStationIds]);
+  useEffect(() => {
     visibleStcpLinesRef.current = visibleStcpLines;
   }, [visibleStcpLines]);
   useEffect(() => {
+    extraStcpStopIdsRef.current = extraStcpStopIds;
+  }, [extraStcpStopIds]);
+  useEffect(() => {
     visibleUnirLinesRef.current = visibleUnirLines;
   }, [visibleUnirLines]);
+  useEffect(() => {
+    extraUnirStopIdsRef.current = extraUnirStopIds;
+  }, [extraUnirStopIds]);
   useEffect(() => {
     stcpNetworkRef.current = stcpNetwork;
   }, [stcpNetwork]);
@@ -262,9 +326,15 @@ export default function MetroMap({
   useEffect(() => {
     if (stcpFetchedAtMs > 0 && stcpFetchedAtMs !== prevPollMsRef.current) {
       prevPollMsRef.current = stcpFetchedAtMs;
-      const snap = new Map<string, { lat: number; lng: number }>();
+      const snap = new Map<string, PreviousVehicleSnapshot>();
       for (const v of lastRenderedStcpRef.current) {
-        snap.set(v.id, { lat: v.lat, lng: v.lng });
+        snap.set(v.id, {
+          lat: v.lat,
+          lng: v.lng,
+          routeDistM: v.routeDistM,
+          direction: v.direction,
+          lineId: v.lineId,
+        });
       }
       prevStcpPositionsRef.current = snap;
     }
@@ -277,9 +347,15 @@ export default function MetroMap({
   useEffect(() => {
     if (unirFetchedAtMs > 0 && unirFetchedAtMs !== prevUnirPollMsRef.current) {
       prevUnirPollMsRef.current = unirFetchedAtMs;
-      const snap = new Map<string, { lat: number; lng: number }>();
+      const snap = new Map<string, PreviousVehicleSnapshot>();
       for (const v of lastRenderedUnirRef.current) {
-        snap.set(v.id, { lat: v.lat, lng: v.lng });
+        snap.set(v.id, {
+          lat: v.lat,
+          lng: v.lng,
+          routeDistM: v.routeDistM,
+          direction: v.direction,
+          lineId: v.lineId,
+        });
       }
       prevUnirPositionsRef.current = snap;
     }
@@ -295,6 +371,12 @@ export default function MetroMap({
   useEffect(() => {
     selectedTrainRef.current = selectedTrainId;
   }, [selectedTrainId]);
+  useEffect(() => {
+    selectedCpStationRef.current = selectedCpStationId;
+  }, [selectedCpStationId]);
+  useEffect(() => {
+    selectedCpTrainRef.current = selectedCpTrainId;
+  }, [selectedCpTrainId]);
   useEffect(() => {
     selectedStcpVehicleRef.current = selectedStcpVehicleId;
   }, [selectedStcpVehicleId]);
@@ -320,8 +402,14 @@ export default function MetroMap({
     userLocationRef.current = userLocation;
   }, [userLocation]);
   useEffect(() => {
+    onMapReadyRef.current = onMapReady;
+  }, [onMapReady]);
+  useEffect(() => {
     onTickRef.current = onTick;
   }, [onTick]);
+  useEffect(() => {
+    onCpTickRef.current = onCpTick;
+  }, [onCpTick]);
   useEffect(() => {
     onStcpTickRef.current = onStcpTick;
   }, [onStcpTick]);
@@ -334,6 +422,12 @@ export default function MetroMap({
   useEffect(() => {
     onSelectTrainRef.current = onSelectTrain;
   }, [onSelectTrain]);
+  useEffect(() => {
+    onSelectCpStationRef.current = onSelectCpStation;
+  }, [onSelectCpStation]);
+  useEffect(() => {
+    onSelectCpTrainRef.current = onSelectCpTrain;
+  }, [onSelectCpTrain]);
   useEffect(() => {
     onSelectStcpVehicleRef.current = onSelectStcpVehicle;
   }, [onSelectStcpVehicle]);
@@ -373,7 +467,8 @@ export default function MetroMap({
         liveStcpVehiclesRef.current,
         visibleStcpLinesRef.current,
         elapsedSec,
-        prevStcpPositionsRef.current
+        prevStcpPositionsRef.current,
+        sec
       );
       if (mapped.length > 0) {
         lastRenderedStcpRef.current = mapped;
@@ -405,7 +500,8 @@ export default function MetroMap({
         liveUnirVehiclesRef.current,
         visibleUnirLinesRef.current,
         elapsedSec,
-        prevUnirPositionsRef.current
+        prevUnirPositionsRef.current,
+        sec
       );
       if (mapped.length > 0) {
         lastRenderedUnirRef.current = mapped;
@@ -447,6 +543,20 @@ export default function MetroMap({
       new maplibregl.AttributionControl({ compact: true }),
       "bottom-right"
     );
+
+    if (typeof window !== "undefined" && window.innerWidth < 640) {
+      const collapseMobileAttrib = () => {
+        const attribEl = containerRef.current?.querySelector(
+          ".maplibregl-ctrl-attrib"
+        );
+        if (attribEl) {
+          attribEl.removeAttribute("open");
+          attribEl.classList.remove("maplibregl-compact-show");
+        }
+      };
+      map.once("load", collapseMobileAttrib);
+      map.once("idle", collapseMobileAttrib);
+    }
 
     mapRef.current = map;
 
@@ -493,79 +603,122 @@ export default function MetroMap({
       lng: number;
       lat: number;
     } | null => {
-      const m = modeRef.current;
-      if (m === "metro") {
+      const vis = networkVisibilityRef.current;
+
+      if (vis.metro) {
         const targetId = selectedTrainRef.current ?? hoveredVehicleRef.current;
-        if (!targetId) return null;
-        const tr = activeTrainsRef.current.find((t) => t.tripId === targetId);
-        if (!tr) return null;
-        const line = lineMap.get(tr.lineId);
-        return {
-          lng: tr.lng,
-          lat: tr.lat,
-          content: {
-            id: tr.tripId,
-            badgeText: tr.lineId,
-            badgeBg: line?.color ?? "#0f172a",
-            badgeColor: line?.textColor ?? "#FFFFFF",
-            stationName:
-              tr.status === "stopped" ? tr.fromStationName : tr.toStationName,
-            subtitle:
-              tr.status === "stopped"
-                ? "na estação"
-                : formatDistance(tr.distanceToNextM),
-            isPill: false,
-          },
-        };
+        if (targetId) {
+          const tr = activeTrainsRef.current.find((t) => t.tripId === targetId);
+          if (tr) {
+            const line = lineMap.get(tr.lineId);
+            return {
+              lng: tr.lng,
+              lat: tr.lat,
+              content: {
+                id: tr.tripId,
+                badgeText: tr.lineId,
+                badgeBg: line?.color ?? "#0f172a",
+                badgeColor: line?.textColor ?? "#FFFFFF",
+                stationName:
+                  tr.status === "stopped" ? tr.fromStationName : tr.toStationName,
+                subtitle:
+                  tr.status === "stopped"
+                    ? "na estação"
+                    : formatDistance(tr.distanceToNextM),
+                isPill: false,
+              },
+            };
+          }
+        }
       }
 
-      if (m === "stcp") {
+      if (vis.cp) {
+        const targetId =
+          selectedCpTrainRef.current ?? hoveredVehicleRef.current;
+        if (targetId) {
+          const tr = activeCpTrainsRef.current.find(
+            (t) => t.tripId === targetId
+          );
+          if (tr) {
+            const line = cpLineMap.get(tr.lineId);
+            return {
+              lng: tr.lng,
+              lat: tr.lat,
+              content: {
+                id: tr.tripId,
+                badgeText: tr.lineId,
+                badgeBg: line?.color ?? "#006A4E",
+                badgeColor: line?.textColor ?? "#FFFFFF",
+                stationName:
+                  tr.status === "stopped" ? tr.fromStationName : tr.toStationName,
+                subtitle:
+                  tr.status === "stopped"
+                    ? "na estação"
+                    : formatDistance(tr.distanceToNextM),
+                isPill: true,
+              },
+            };
+          }
+        }
+      }
+
+      if (vis.stcp) {
         const targetId =
           selectedStcpVehicleRef.current ?? hoveredVehicleRef.current;
-        if (!targetId) return null;
-        const v = activeStcpRef.current.find((b) => b.id === targetId);
-        if (!v) return null;
-        const line = stcpNetworkRef.current?.lineMap.get(v.lineId);
-        return {
-          lng: v.lng,
-          lat: v.lat,
-          content: {
-            id: v.id,
-            badgeText: v.lineId,
-            badgeBg: line?.color ?? "#0072CE",
-            badgeColor: line?.textColor ?? "#FFFFFF",
-            stationName: v.status === "stopped" ? v.fromStopName : v.toStopName,
-            subtitle:
-              v.status === "stopped"
-                ? "na paragem"
-                : formatDistance(v.distanceToNextM),
-            isPill: true,
-          },
-        };
+        if (targetId) {
+          const v = activeStcpRef.current.find((b) => b.id === targetId);
+          if (v) {
+            const line = stcpNetworkRef.current?.lineMap.get(v.lineId);
+            return {
+              lng: v.lng,
+              lat: v.lat,
+              content: {
+                id: v.id,
+                badgeText: v.lineId,
+                badgeBg: line?.color ?? "#0072CE",
+                badgeColor: line?.textColor ?? "#FFFFFF",
+                stationName:
+                  v.status === "stopped" ? v.fromStopName : v.toStopName,
+                subtitle:
+                  v.status === "stopped"
+                    ? "na paragem"
+                    : formatDistance(v.distanceToNextM),
+                isPill: true,
+              },
+            };
+          }
+        }
       }
 
-      const targetId =
-        selectedUnirVehicleRef.current ?? hoveredVehicleRef.current;
-      if (!targetId) return null;
-      const v = activeUnirRef.current.find((b) => b.id === targetId);
-      if (!v) return null;
-      const line = unirNetworkRef.current?.lineMap.get(v.lineId);
-      return {
-        lng: v.lng,
-        lat: v.lat,
-        content: {
-          id: v.id,
-          badgeText: v.lineId,
-          badgeBg: line?.color ?? "#009B77",
-          badgeColor: line?.textColor ?? "#FFFFFF",
-          stationName: v.status === "stopped" ? v.fromStopName : v.toStopName,
-          subtitle:
-            v.status === "stopped"
-              ? "na paragem"
-              : formatDistance(v.distanceToNextM),
-          isPill: true,
-        },
-      };
+      if (vis.unir) {
+        const targetId =
+          selectedUnirVehicleRef.current ?? hoveredVehicleRef.current;
+        if (targetId) {
+          const v = activeUnirRef.current.find((b) => b.id === targetId);
+          if (v) {
+            const line = unirNetworkRef.current?.lineMap.get(v.lineId);
+            return {
+              lng: v.lng,
+              lat: v.lat,
+              content: {
+                id: v.id,
+                badgeText: v.lineId,
+                badgeBg: line?.color ?? "#009B77",
+                badgeColor: line?.textColor ?? "#FFFFFF",
+                stationName:
+                  v.status === "stopped" ? v.fromStopName : v.toStopName,
+                subtitle:
+                  v.status === "stopped"
+                    ? "na paragem"
+                    : formatDistance(v.distanceToNextM),
+                isPill: true,
+              },
+            };
+          }
+        }
+      }
+
+      return null;
     };
 
     const syncFloatingLabel = (forceContent = false) => {
@@ -594,95 +747,105 @@ export default function MetroMap({
 
       simSecRef.current = getLocalDaySeconds();
       const nowWallMs = Date.now();
-      const activeMode = modeRef.current;
-      let hasVehicles = false;
+      const vis = networkVisibilityRef.current;
+      const shouldUpdatePts = loadedRef.current && nowMs - lastPointUpdateMs >= 33;
+      const shouldReactTick = nowMs - lastReactTickMs >= 320;
+      let anyMoved = false;
 
-      if (activeMode === "metro") {
+      if (vis.metro) {
         const trains = computeActiveTrains(
           simSecRef.current,
           visibleLinesRef.current
         );
         activeTrainsRef.current = trains;
-        hasVehicles = trains.length > 0;
 
-        if (loadedRef.current && nowMs - lastPointUpdateMs >= 33) {
-          lastPointUpdateMs = nowMs;
-          if (hasVehicles) {
-            const srcPts = map.getSource("metro-trains") as
-              | GeoJSONSource
-              | undefined;
-            if (srcPts) srcPts.setData(buildTrainsPointsGeoJson(trains));
-            map.triggerRepaint();
-          }
-          const t = getFloatingTarget();
-          if (t) positionFloatingDom(t.lng, t.lat);
+        if (shouldUpdatePts && trains.length > 0) {
+          const srcPts = map.getSource("metro-trains") as
+            | GeoJSONSource
+            | undefined;
+          if (srcPts) srcPts.setData(buildTrainsPointsGeoJson(trains));
+          anyMoved = true;
         }
-
-        if (nowMs - lastReactTickMs >= 300) {
-          lastReactTickMs = nowMs;
+        if (shouldReactTick) {
           onTickRef.current(simSecRef.current, trains);
-          syncFloatingLabel();
         }
-      } else if (activeMode === "stcp") {
+      }
+
+      if (vis.cp) {
+        const trains = computeActiveCpTrains(
+          simSecRef.current,
+          visibleCpLinesRef.current
+        );
+        activeCpTrainsRef.current = trains;
+
+        if (shouldUpdatePts && trains.length > 0) {
+          const srcPts = map.getSource("cp-trains") as
+            | GeoJSONSource
+            | undefined;
+          if (srcPts) srcPts.setData(buildCpTrainsPointsGeoJson(trains));
+          anyMoved = true;
+        }
+        if (shouldReactTick) {
+          onCpTickRef.current(simSecRef.current, trains);
+        }
+      }
+
+      if (vis.stcp) {
         const { vehicles, effectiveSource } = computeCurrentStcp(
           simSecRef.current,
           nowWallMs
         );
         activeStcpRef.current = vehicles;
-        hasVehicles = vehicles.length > 0;
 
-        if (loadedRef.current && nowMs - lastPointUpdateMs >= 33) {
-          lastPointUpdateMs = nowMs;
-          if (hasVehicles) {
-            const srcBus = map.getSource("stcp-vehicles") as
-              | GeoJSONSource
-              | undefined;
-            if (srcBus) {
-              srcBus.setData(
-                buildBusVehiclesGeoJson("stcp", stcpNetworkRef.current, vehicles)
-              );
-            }
-            map.triggerRepaint();
+        if (shouldUpdatePts && vehicles.length > 0) {
+          const srcBus = map.getSource("stcp-vehicles") as
+            | GeoJSONSource
+            | undefined;
+          if (srcBus) {
+            srcBus.setData(
+              buildBusVehiclesGeoJson("stcp", stcpNetworkRef.current, vehicles)
+            );
           }
-          const t = getFloatingTarget();
-          if (t) positionFloatingDom(t.lng, t.lat);
+          anyMoved = true;
         }
-
-        if (nowMs - lastReactTickMs >= 320) {
-          lastReactTickMs = nowMs;
+        if (shouldReactTick) {
           onStcpTickRef.current(simSecRef.current, vehicles, effectiveSource);
-          syncFloatingLabel();
         }
-      } else {
+      }
+
+      if (vis.unir) {
         const { vehicles, effectiveSource } = computeCurrentUnir(
           simSecRef.current,
           nowWallMs
         );
         activeUnirRef.current = vehicles;
-        hasVehicles = vehicles.length > 0;
 
-        if (loadedRef.current && nowMs - lastPointUpdateMs >= 33) {
-          lastPointUpdateMs = nowMs;
-          if (hasVehicles) {
-            const srcBus = map.getSource("unir-vehicles") as
-              | GeoJSONSource
-              | undefined;
-            if (srcBus) {
-              srcBus.setData(
-                buildBusVehiclesGeoJson("unir", unirNetworkRef.current, vehicles)
-              );
-            }
-            map.triggerRepaint();
+        if (shouldUpdatePts && vehicles.length > 0) {
+          const srcBus = map.getSource("unir-vehicles") as
+            | GeoJSONSource
+            | undefined;
+          if (srcBus) {
+            srcBus.setData(
+              buildBusVehiclesGeoJson("unir", unirNetworkRef.current, vehicles)
+            );
           }
-          const t = getFloatingTarget();
-          if (t) positionFloatingDom(t.lng, t.lat);
+          anyMoved = true;
         }
-
-        if (nowMs - lastReactTickMs >= 320) {
-          lastReactTickMs = nowMs;
+        if (shouldReactTick) {
           onUnirTickRef.current(simSecRef.current, vehicles, effectiveSource);
-          syncFloatingLabel();
         }
+      }
+
+      if (shouldUpdatePts) {
+        lastPointUpdateMs = nowMs;
+        if (anyMoved) map.triggerRepaint();
+        const t = getFloatingTarget();
+        if (t) positionFloatingDom(t.lng, t.lat);
+      }
+
+      if (shouldReactTick) {
+        lastReactTickMs = nowMs;
+        syncFloatingLabel();
       }
 
       // Smooth 3D Follow Mode camera tracking
@@ -694,11 +857,18 @@ export default function MetroMap({
         nowMs - lastFollowEaseMsRef.current >= 240
       ) {
         const target =
-          activeMode === "metro"
+          (vis.metro
             ? activeTrainsRef.current.find((t) => t.tripId === followId)
-            : activeMode === "stcp"
-              ? activeStcpRef.current.find((b) => b.id === followId)
-              : activeUnirRef.current.find((b) => b.id === followId);
+            : undefined) ??
+          (vis.cp
+            ? activeCpTrainsRef.current.find((t) => t.tripId === followId)
+            : undefined) ??
+          (vis.stcp
+            ? activeStcpRef.current.find((b) => b.id === followId)
+            : undefined) ??
+          (vis.unir
+            ? activeUnirRef.current.find((b) => b.id === followId)
+            : undefined);
         if (target) {
           lastFollowEaseMsRef.current = nowMs;
           const isMobile = window.innerWidth < 768;
@@ -751,6 +921,12 @@ export default function MetroMap({
       );
       activeTrainsRef.current = initialTrains;
 
+      const initialCpTrains = computeActiveCpTrains(
+        simSecRef.current,
+        visibleCpLinesRef.current
+      );
+      activeCpTrainsRef.current = initialCpTrains;
+
       const initStcp = computeCurrentStcp(simSecRef.current, Date.now());
       activeStcpRef.current = initStcp.vehicles;
 
@@ -759,27 +935,36 @@ export default function MetroMap({
 
       ensureTransitLayers({
         map,
-        mode: modeRef.current,
+        networkVisibility: networkVisibilityRef.current,
         isDark: themeRef.current === "dark",
         visibleLines: visibleLinesRef.current,
+        extraMetroStationIds: extraMetroStationIdsRef.current,
+        visibleCpLines: visibleCpLinesRef.current,
+        extraCpStationIds: extraCpStationIdsRef.current,
         visibleStcpLines: visibleStcpLinesRef.current,
+        extraStcpStopIds: extraStcpStopIdsRef.current,
         visibleUnirLines: visibleUnirLinesRef.current,
+        extraUnirStopIds: extraUnirStopIdsRef.current,
         initialTrains,
+        initialCpTrains,
         initialStcpVehicles: initStcp.vehicles,
         initialUnirVehicles: initUnir.vehicles,
         stcpNetwork: stcpNetworkRef.current,
         unirNetwork: unirNetworkRef.current,
         selectedStationId: selectedStationRef.current,
         selectedTrainId: selectedTrainRef.current,
+        selectedCpStationId: selectedCpStationRef.current,
+        selectedCpTrainId: selectedCpTrainRef.current,
         selectedStcpStopId: selectedStcpStopRef.current,
         selectedStcpVehicleId: selectedStcpVehicleRef.current,
         selectedUnirStopId: selectedUnirStopRef.current,
         selectedUnirVehicleId: selectedUnirVehicleRef.current,
         userLocation: userLocationRef.current,
         threeState: {
-          getMode: () => modeRef.current,
+          getNetworkVisibility: () => networkVisibilityRef.current,
           getTheme: () => themeRef.current,
           getActiveTrains: () => activeTrainsRef.current,
+          getActiveCpTrains: () => activeCpTrainsRef.current,
           getActiveStcpVehicles: () => activeStcpRef.current,
           getActiveUnirVehicles: () => activeUnirRef.current,
           getStcpNetwork: () => stcpNetworkRef.current,
@@ -788,7 +973,9 @@ export default function MetroMap({
       });
 
       loadedRef.current = true;
+      onMapReadyRef.current?.();
       onTickRef.current(simSecRef.current, initialTrains);
+      onCpTickRef.current(simSecRef.current, initialCpTrains);
       onStcpTickRef.current(
         simSecRef.current,
         initStcp.vehicles,
@@ -812,109 +999,141 @@ export default function MetroMap({
       if (!loadedRef.current) applyFallbackStyle();
     }, 8000);
 
+    const getActiveHitLayers = (): string[] => {
+      const vis = networkVisibilityRef.current;
+      const out: string[] = [];
+      if (vis.metro) out.push("metro-trains-hit", "metro-stations-hit");
+      if (vis.cp) out.push("cp-trains-hit", "cp-stations-hit");
+      if (vis.stcp) out.push("stcp-vehicles-hit", "stcp-stops-hit");
+      if (vis.unir) out.push("unir-vehicles-hit", "unir-stops-hit");
+      return out.filter((id) => Boolean(map.getLayer(id)));
+    };
+
     const handleClick = (e: MapLayerMouseEvent) => {
       if (!loadedRef.current) return;
-      const m = modeRef.current;
-      if (m === "metro") {
-        const features = map.queryRenderedFeatures(e.point, {
-          layers: ["metro-trains-hit", "metro-stations-hit"],
-        });
-        const tr = features.find((f) => f.layer.id === "metro-trains-hit");
-        if (tr?.properties?.tripId) {
-          onSelectTrainRef.current(String(tr.properties.tripId));
-          return;
-        }
-        const st = features.find((f) => f.layer.id === "metro-stations-hit");
-        if (st?.properties?.id) {
-          onSelectStationRef.current(String(st.properties.id));
-          return;
-        }
-      } else if (m === "stcp") {
-        const features = map.queryRenderedFeatures(e.point, {
-          layers: ["stcp-vehicles-hit", "stcp-stops-hit"],
-        });
-        const v = features.find((f) => f.layer.id === "stcp-vehicles-hit");
-        if (v?.properties?.vehicleId) {
-          onSelectStcpVehicleRef.current(String(v.properties.vehicleId));
-          return;
-        }
-        const st = features.find((f) => f.layer.id === "stcp-stops-hit");
-        if (st?.properties?.id) {
-          onSelectStcpStopRef.current(String(st.properties.id));
-          return;
-        }
-      } else {
-        const features = map.queryRenderedFeatures(e.point, {
-          layers: ["unir-vehicles-hit", "unir-stops-hit"],
-        });
-        const v = features.find((f) => f.layer.id === "unir-vehicles-hit");
-        if (v?.properties?.vehicleId) {
-          onSelectUnirVehicleRef.current(String(v.properties.vehicleId));
-          return;
-        }
-        const st = features.find((f) => f.layer.id === "unir-stops-hit");
-        if (st?.properties?.id) {
-          onSelectUnirStopRef.current(String(st.properties.id));
-          return;
-        }
+      const layers = getActiveHitLayers();
+      if (layers.length === 0) {
+        onClearSelectionRef.current();
+        return;
+      }
+      const features = map.queryRenderedFeatures(e.point, { layers });
+      const tr = features.find((f) => f.layer.id === "metro-trains-hit");
+      if (tr?.properties?.tripId) {
+        onSelectTrainRef.current(String(tr.properties.tripId));
+        return;
+      }
+      const ctr = features.find((f) => f.layer.id === "cp-trains-hit");
+      if (ctr?.properties?.tripId) {
+        onSelectCpTrainRef.current(String(ctr.properties.tripId));
+        return;
+      }
+      const sv = features.find((f) => f.layer.id === "stcp-vehicles-hit");
+      if (sv?.properties?.vehicleId) {
+        onSelectStcpVehicleRef.current(String(sv.properties.vehicleId));
+        return;
+      }
+      const uv = features.find((f) => f.layer.id === "unir-vehicles-hit");
+      if (uv?.properties?.vehicleId) {
+        onSelectUnirVehicleRef.current(String(uv.properties.vehicleId));
+        return;
+      }
+      const ms = features.find((f) => f.layer.id === "metro-stations-hit");
+      if (ms?.properties?.id) {
+        onSelectStationRef.current(String(ms.properties.id));
+        return;
+      }
+      const cs = features.find((f) => f.layer.id === "cp-stations-hit");
+      if (cs?.properties?.id) {
+        onSelectCpStationRef.current(String(cs.properties.id));
+        return;
+      }
+      const ss = features.find((f) => f.layer.id === "stcp-stops-hit");
+      if (ss?.properties?.id) {
+        onSelectStcpStopRef.current(String(ss.properties.id));
+        return;
+      }
+      const us = features.find((f) => f.layer.id === "unir-stops-hit");
+      if (us?.properties?.id) {
+        onSelectUnirStopRef.current(String(us.properties.id));
+        return;
       }
       onClearSelectionRef.current();
     };
 
     const handleMouseMove = (e: MapLayerMouseEvent) => {
       if (!loadedRef.current) return;
-      const m = modeRef.current;
-      const queryLayers =
-        m === "metro"
-          ? ["metro-trains-hit", "metro-stations-hit"]
-          : m === "stcp"
-            ? ["stcp-vehicles-hit", "stcp-stops-hit"]
-            : ["unir-vehicles-hit", "unir-stops-hit"];
-      const features = map.queryRenderedFeatures(e.point, {
-        layers: queryLayers,
-      });
+      const queryLayers = getActiveHitLayers();
+      const features =
+        queryLayers.length > 0
+          ? map.queryRenderedFeatures(e.point, { layers: queryLayers })
+          : [];
 
       if (features.length > 0) {
         map.getCanvas().style.cursor = "pointer";
-        if (m === "metro") {
-          const tr = features.find((f) => f.layer.id === "metro-trains-hit");
-          if (tr?.properties?.tripId) {
-            hoveredVehicleRef.current = String(tr.properties.tripId);
-            setHoveredStopName(null);
-            syncFloatingLabel();
+        const tr = features.find((f) => f.layer.id === "metro-trains-hit");
+        if (tr?.properties?.tripId) {
+          hoveredVehicleRef.current = String(tr.properties.tripId);
+          setHoveredStopName(null);
+          syncFloatingLabel();
+          return;
+        }
+        const ctr = features.find((f) => f.layer.id === "cp-trains-hit");
+        if (ctr?.properties?.tripId) {
+          hoveredVehicleRef.current = String(ctr.properties.tripId);
+          setHoveredStopName(null);
+          syncFloatingLabel();
+          return;
+        }
+        const sv = features.find((f) => f.layer.id === "stcp-vehicles-hit");
+        if (sv?.properties?.vehicleId) {
+          hoveredVehicleRef.current = String(sv.properties.vehicleId);
+          setHoveredStopName(null);
+          syncFloatingLabel();
+          return;
+        }
+        const uv = features.find((f) => f.layer.id === "unir-vehicles-hit");
+        if (uv?.properties?.vehicleId) {
+          hoveredVehicleRef.current = String(uv.properties.vehicleId);
+          setHoveredStopName(null);
+          syncFloatingLabel();
+          return;
+        }
+        hoveredVehicleRef.current = null;
+        syncFloatingLabel();
+        const ms = features.find((f) => f.layer.id === "metro-stations-hit");
+        if (ms?.properties?.id) {
+          const found = stationMap.get(String(ms.properties.id));
+          if (found) {
+            setHoveredStopName({ name: found.name, x: e.point.x, y: e.point.y });
             return;
           }
-          hoveredVehicleRef.current = null;
-          syncFloatingLabel();
-          const st = features.find((f) => f.layer.id === "metro-stations-hit");
-          if (st?.properties?.id) {
-            const found = stationMap.get(String(st.properties.id));
-            if (found) {
-              setHoveredStopName({ name: found.name, x: e.point.x, y: e.point.y });
-              return;
-            }
-          }
-        } else {
-          const vehLayer = m === "stcp" ? "stcp-vehicles-hit" : "unir-vehicles-hit";
-          const stopLayer = m === "stcp" ? "stcp-stops-hit" : "unir-stops-hit";
-          const net = m === "stcp" ? stcpNetworkRef.current : unirNetworkRef.current;
-
-          const v = features.find((f) => f.layer.id === vehLayer);
-          if (v?.properties?.vehicleId) {
-            hoveredVehicleRef.current = String(v.properties.vehicleId);
-            setHoveredStopName(null);
-            syncFloatingLabel();
+        }
+        const cs = features.find((f) => f.layer.id === "cp-stations-hit");
+        if (cs?.properties?.id) {
+          const found = cpStationMap.get(String(cs.properties.id));
+          if (found) {
+            setHoveredStopName({ name: found.name, x: e.point.x, y: e.point.y });
             return;
           }
-          hoveredVehicleRef.current = null;
-          syncFloatingLabel();
-          const st = features.find((f) => f.layer.id === stopLayer);
-          if (st?.properties?.id) {
-            const found = net?.stopMap.get(String(st.properties.id));
-            if (found) {
-              setHoveredStopName({ name: found.name, x: e.point.x, y: e.point.y });
-              return;
-            }
+        }
+        const ss = features.find((f) => f.layer.id === "stcp-stops-hit");
+        if (ss?.properties?.id) {
+          const found = stcpNetworkRef.current?.stopMap.get(
+            String(ss.properties.id)
+          );
+          if (found) {
+            setHoveredStopName({ name: found.name, x: e.point.x, y: e.point.y });
+            return;
+          }
+        }
+        const us = features.find((f) => f.layer.id === "unir-stops-hit");
+        if (us?.properties?.id) {
+          const found = unirNetworkRef.current?.stopMap.get(
+            String(us.properties.id)
+          );
+          if (found) {
+            setHoveredStopName({ name: found.name, x: e.point.x, y: e.point.y });
+            return;
           }
         }
       } else {
@@ -990,17 +1209,17 @@ export default function MetroMap({
     );
   }, [theme]);
 
-  // Switch layer visibility cleanly on mode toggle
+  // Switch layer visibility cleanly on mode or favorites filter toggle
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loadedRef.current) return;
-    syncLayerVisibility(map, mode);
+    syncLayerVisibility(map, networkVisibility);
     hoveredVehicleRef.current = null;
     lastFloatingKeyRef.current = "";
     setHoveredStopName(null);
     setFloatingLabel(null);
     map.triggerRepaint();
-  }, [mode]);
+  }, [networkVisibility]);
 
   // Toggle 2D / 3D perspective smoothly (without resetting camera position)
   useEffect(() => {
@@ -1033,14 +1252,18 @@ export default function MetroMap({
     const stationSrc = map.getSource("metro-stations") as
       | GeoJSONSource
       | undefined;
-    if (stationSrc) stationSrc.setData(buildStationsGeoJson(visibleLines));
+    if (stationSrc) {
+      stationSrc.setData(
+        buildStationsGeoJson(visibleLines, extraMetroStationIds)
+      );
+    }
     const active = computeActiveTrains(simSecRef.current, visibleLines);
     activeTrainsRef.current = active;
     const trainSrc = map.getSource("metro-trains") as GeoJSONSource | undefined;
     if (trainSrc) trainSrc.setData(buildTrainsPointsGeoJson(active));
     onTickRef.current(simSecRef.current, active);
     map.triggerRepaint();
-  }, [visibleLines]);
+  }, [visibleLines, extraMetroStationIds]);
 
   // Sync STCP network geometry when lazy-loaded
   useEffect(() => {
@@ -1050,7 +1273,13 @@ export default function MetroMap({
     if (linesSrc) linesSrc.setData(buildBusLinesGeoJson(stcpNetwork));
     const stopsSrc = map.getSource("stcp-stops") as GeoJSONSource | undefined;
     if (stopsSrc) {
-      stopsSrc.setData(buildBusStopsGeoJson(stcpNetwork, visibleStcpLinesRef.current));
+      stopsSrc.setData(
+        buildBusStopsGeoJson(
+          stcpNetwork,
+          visibleStcpLinesRef.current,
+          extraStcpStopIdsRef.current
+        )
+      );
     }
     map.triggerRepaint();
   }, [stcpNetwork]);
@@ -1063,7 +1292,13 @@ export default function MetroMap({
     if (linesSrc) linesSrc.setData(buildBusLinesGeoJson(unirNetwork));
     const stopsSrc = map.getSource("unir-stops") as GeoJSONSource | undefined;
     if (stopsSrc) {
-      stopsSrc.setData(buildBusStopsGeoJson(unirNetwork, visibleUnirLinesRef.current));
+      stopsSrc.setData(
+        buildBusStopsGeoJson(
+          unirNetwork,
+          visibleUnirLinesRef.current,
+          extraUnirStopIdsRef.current
+        )
+      );
     }
     map.triggerRepaint();
   }, [unirNetwork]);
@@ -1082,7 +1317,9 @@ export default function MetroMap({
     }
     const stopsSrc = map.getSource("stcp-stops") as GeoJSONSource | undefined;
     if (stopsSrc) {
-      stopsSrc.setData(buildBusStopsGeoJson(stcpNetwork, visibleStcpLines));
+      stopsSrc.setData(
+        buildBusStopsGeoJson(stcpNetwork, visibleStcpLines, extraStcpStopIds)
+      );
     }
 
     let vehicles: BusVehicle[] = [];
@@ -1098,7 +1335,8 @@ export default function MetroMap({
           liveStcpVehicles,
           visibleStcpLines,
           elapsedSec,
-          prevStcpPositionsRef.current
+          prevStcpPositionsRef.current,
+          simSecRef.current
         );
         if (mapped.length > 0) {
           vehicles = mapped;
@@ -1125,7 +1363,7 @@ export default function MetroMap({
     }
     onStcpTickRef.current(simSecRef.current, vehicles, effectiveSource);
     map.triggerRepaint();
-  }, [stcpNetwork, visibleStcpLines, liveStcpVehicles, stcpFetchedAtMs, stcpSource]);
+  }, [stcpNetwork, visibleStcpLines, extraStcpStopIds, liveStcpVehicles, stcpFetchedAtMs, stcpSource]);
 
   // Sync UNIR line filters & simulated vehicles
   useEffect(() => {
@@ -1141,7 +1379,9 @@ export default function MetroMap({
     }
     const stopsSrc = map.getSource("unir-stops") as GeoJSONSource | undefined;
     if (stopsSrc) {
-      stopsSrc.setData(buildBusStopsGeoJson(unirNetwork, visibleUnirLines));
+      stopsSrc.setData(
+        buildBusStopsGeoJson(unirNetwork, visibleUnirLines, extraUnirStopIds)
+      );
     }
     let vehicles: BusVehicle[] = [];
     let effectiveSource: BusDataSource = "schedule_sim";
@@ -1158,7 +1398,8 @@ export default function MetroMap({
           liveUnirVehiclesRef.current,
           visibleUnirLines,
           elapsedSec,
-          prevUnirPositionsRef.current
+          prevUnirPositionsRef.current,
+          simSecRef.current
         );
         if (mapped.length > 0) {
           vehicles = mapped;
@@ -1180,7 +1421,35 @@ export default function MetroMap({
     }
     onUnirTickRef.current(simSecRef.current, vehicles, effectiveSource);
     map.triggerRepaint();
-  }, [unirNetwork, visibleUnirLines]);
+  }, [unirNetwork, visibleUnirLines, extraUnirStopIds, liveUnirVehicles, unirFetchedAtMs, unirSource]);
+
+  // Sync CP line filters
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    const filter: maplibregl.FilterSpecification = [
+      "in",
+      ["get", "lineId"],
+      ["literal", [...visibleCpLines]],
+    ];
+    for (const id of ["cp-lines-base", "cp-lines-core"]) {
+      if (map.getLayer(id)) map.setFilter(id, filter);
+    }
+    const stationSrc = map.getSource("cp-stations") as
+      | GeoJSONSource
+      | undefined;
+    if (stationSrc) {
+      stationSrc.setData(
+        buildCpStationsGeoJson(visibleCpLines, extraCpStationIds)
+      );
+    }
+    const active = computeActiveCpTrains(simSecRef.current, visibleCpLines);
+    activeCpTrainsRef.current = active;
+    const trainSrc = map.getSource("cp-trains") as GeoJSONSource | undefined;
+    if (trainSrc) trainSrc.setData(buildCpTrainsPointsGeoJson(active));
+    onCpTickRef.current(simSecRef.current, active);
+    map.triggerRepaint();
+  }, [visibleCpLines, extraCpStationIds]);
 
   // Sync user GPS blue dot
   useEffect(() => {
@@ -1214,6 +1483,30 @@ export default function MetroMap({
       ]);
     }
   }, [selectedTrainId]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    if (map.getLayer("cp-stations-selected")) {
+      map.setFilter("cp-stations-selected", [
+        "==",
+        ["get", "id"],
+        selectedCpStationId ?? "",
+      ]);
+    }
+  }, [selectedCpStationId]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    if (map.getLayer("cp-trains-selected")) {
+      map.setFilter("cp-trains-selected", [
+        "==",
+        ["get", "tripId"],
+        selectedCpTrainId ?? "",
+      ]);
+    }
+  }, [selectedCpTrainId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1309,7 +1602,7 @@ export default function MetroMap({
 
       {hoveredStopName && !floatingLabel && (
         <div
-          className="pointer-events-none absolute z-10 hidden -translate-x-1/2 -translate-y-full rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md md:block dark:bg-slate-900/95 dark:text-slate-100"
+          className="pointer-events-none absolute z-20 hidden -translate-x-1/2 -translate-y-full rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md md:block dark:bg-slate-900/95 dark:text-slate-100"
           style={{ left: hoveredStopName.x, top: hoveredStopName.y - 14 }}
         >
           {hoveredStopName.name}
@@ -1319,7 +1612,7 @@ export default function MetroMap({
       {floatingLabel && (
         <div
           ref={floatingLabelElRef}
-          className="pointer-events-none absolute top-0 left-0 z-20 flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md will-change-transform dark:bg-slate-900/95 dark:text-slate-100 dark:ring-1 dark:ring-white/10"
+          className="pointer-events-none absolute top-0 left-0 z-[25] flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md will-change-transform dark:bg-slate-900/95 dark:text-slate-100 dark:ring-1 dark:ring-white/10"
         >
           <span
             className={`flex shrink-0 items-center justify-center rounded-full text-[9px] font-extrabold ${

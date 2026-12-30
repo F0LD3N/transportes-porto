@@ -1,10 +1,12 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
+  AlertTriangle,
   ArrowRightLeft,
   Bus,
   Check,
+  ChevronUp,
   Clock,
   Crosshair,
   Link2,
@@ -14,6 +16,8 @@ import {
 } from "lucide-react";
 import { useCopyLink } from "@/hooks/useCopyLink";
 import type { BusNetwork } from "@/lib/bus-engine";
+import { matchCpDepartureStatus } from "@/lib/cp-ip";
+import type { MetroLineAlert } from "@/lib/metro-alerts";
 import {
   findNearbyMetroStations,
   formatDistance,
@@ -26,6 +30,15 @@ import type {
   BusStopWithLines,
   BusVehicle,
 } from "@/types/bus";
+import { cpLineMap } from "@/lib/cp-engine";
+import type {
+  ActiveCpTrain,
+  CpLine,
+  CpLineId,
+  CpLiveDepartureStatus,
+  CpStation,
+  CpUpcomingDeparture,
+} from "@/types/cp";
 import type {
   ActiveTrain,
   LineId,
@@ -42,6 +55,15 @@ interface DetailPanelProps {
   train: ActiveTrain | null;
   activeTrains: ActiveTrain[];
   focusedMetroLine: MetroLine | null;
+  metroLineAlerts?: MetroLineAlert[];
+  cpStation: CpStation | null;
+  cpDepartures: CpUpcomingDeparture[];
+  cpTrain: ActiveCpTrain | null;
+  cpLiveItems?: CpLiveDepartureStatus[];
+  cpLiveStatus?: CpLiveDepartureStatus | null;
+  activeCpTrains: ActiveCpTrain[];
+  focusedCpLine: CpLine | null;
+  simClockSec?: number | null;
   stcpNetwork: BusNetwork<StcpGroupId> | null;
   unirNetwork: BusNetwork<UnirGroupId> | null;
   stcpVehicle: BusVehicle | null;
@@ -63,13 +85,26 @@ interface DetailPanelProps {
   onClearFocusedLine: () => void;
   onFitFocusedLine: () => void;
   onFocusMetroLine: (lineId: LineId) => void;
+  onFocusCpLine: (lineId: CpLineId) => void;
   onFocusStcpLine: (lineId: string) => void;
   onFocusUnirLine: (lineId: string) => void;
+  stcpLastLiveMs?: number;
+  unirLastLiveMs?: number;
   favoriteIds: Set<string>;
+  favoriteLineIds?: Set<string>;
   onToggleFavorite: (id: string, name: string, code?: string) => void;
+  onToggleLineFavorite?: (
+    operator: "metro" | "cp" | BusOperator,
+    id: string,
+    name: string,
+    color?: string,
+    textColor?: string
+  ) => void;
   onClose: () => void;
   onSelectTrain: (tripId: string) => void;
   onSelectStation: (stationId: string) => void;
+  onSelectCpTrain: (tripId: string) => void;
+  onSelectCpStation: (stationId: string) => void;
   onSelectStcpVehicle: (vehicleId: string) => void;
   onPickStcpStopById: (stopId: string) => void;
   onSelectUnirVehicle: (vehicleId: string) => void;
@@ -86,6 +121,15 @@ export default function DetailPanel({
   train,
   activeTrains,
   focusedMetroLine,
+  metroLineAlerts = [],
+  cpStation,
+  cpDepartures,
+  cpTrain,
+  cpLiveItems = [],
+  cpLiveStatus = null,
+  activeCpTrains,
+  focusedCpLine,
+  simClockSec = null,
   stcpNetwork,
   unirNetwork,
   stcpVehicle,
@@ -107,39 +151,184 @@ export default function DetailPanel({
   onClearFocusedLine,
   onFitFocusedLine,
   onFocusMetroLine,
+  onFocusCpLine,
   onFocusStcpLine,
   onFocusUnirLine,
+  stcpLastLiveMs,
+  unirLastLiveMs,
   favoriteIds,
+  favoriteLineIds,
   onToggleFavorite,
+  onToggleLineFavorite,
   onClose,
   onSelectTrain,
   onSelectStation,
+  onSelectCpTrain,
+  onSelectCpStation,
   onSelectStcpVehicle,
   onPickStcpStopById,
   onSelectUnirVehicle,
   onPickUnirStopById,
   onCenterOn,
 }: DetailPanelProps) {
-  const dragStartY = useRef<number | null>(null);
+  const asideRef = useRef<HTMLElement | null>(null);
+  const dragStateRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+    startTime: number;
+    moved: boolean;
+  } | null>(null);
+  const lastPointerUpAtRef = useRef(0);
   const { copiedQuery, copyLink } = useCopyLink();
+  const [sheetSnap, setSheetSnap] = useState<"peek" | "medium" | "expanded">("medium");
+  const [dragHeightPx, setDragHeightPx] = useState<number | null>(null);
 
   const activeBusVehicle = stcpVehicle ?? unirVehicle;
   const activeBusStop = stcpStop ?? unirStop;
   const activeBusLine = stcpLine ?? unirLine;
   const busOperator: BusOperator = unirStop || unirVehicle || unirLine ? "unir" : "stcp";
 
-  if (
-    !station &&
-    !train &&
-    !focusedMetroLine &&
-    !activeBusVehicle &&
-    !activeBusStop &&
-    !activeBusLine
-  ) {
+  const entityKey =
+    (station ? `metro-stop:${station.id}` : "") ||
+    (cpStation ? `cp-stop:${cpStation.id}` : "") ||
+    (stcpStop ? `stcp-stop:${stcpStop.id}` : "") ||
+    (unirStop ? `unir-stop:${unirStop.id}` : "") ||
+    (train ? `metro-train:${train.tripId}` : "") ||
+    (cpTrain ? `cp-train:${cpTrain.tripId}` : "") ||
+    (stcpVehicle ? `stcp-veh:${stcpVehicle.id}` : "") ||
+    (unirVehicle ? `unir-veh:${unirVehicle.id}` : "") ||
+    (focusedMetroLine ? `metro-line:${focusedMetroLine.id}` : "") ||
+    (focusedCpLine ? `cp-line:${focusedCpLine.id}` : "") ||
+    (stcpLine ? `stcp-line:${stcpLine.id}` : "") ||
+    (unirLine ? `unir-line:${unirLine.id}` : "");
+
+  useEffect(() => {
+    setSheetSnap("medium");
+    setDragHeightPx(null);
+    dragStateRef.current = null;
+  }, [entityKey]);
+
+  if (!entityKey) {
     return null;
   }
 
-  const isStationOrStop = Boolean(station || activeBusStop);
+  const isStationOrStop = Boolean(station || cpStation || activeBusStop);
+
+  const getPeekInfo = (): {
+    badge?: string;
+    badgeBg?: string;
+    badgeColor?: string;
+    title: string;
+    subtitle: string;
+    isPill?: boolean;
+  } => {
+    if (station) {
+      return {
+        title: station.name,
+        subtitle: station.municipality ?? "Metro do Porto",
+      };
+    }
+    if (cpStation) {
+      return {
+        badge: "CP",
+        badgeBg: "#006A4E",
+        badgeColor: "#FFFFFF",
+        title: cpStation.name,
+        subtitle: "CP — Urbanos do Porto",
+        isPill: true,
+      };
+    }
+    if (activeBusStop) {
+      const isUnir = Boolean(unirStop);
+      return {
+        badge: activeBusStop.code,
+        badgeBg: isUnir ? "#009B77" : "#0072CE",
+        badgeColor: "#FFFFFF",
+        title: activeBusStop.name,
+        subtitle: `Paragem ${isUnir ? "UNIR" : "STCP"}`,
+        isPill: true,
+      };
+    }
+    if (train) {
+      const l = lineMap.get(train.lineId);
+      return {
+        badge: train.lineId,
+        badgeBg: l?.color ?? "#0072CE",
+        badgeColor: l?.textColor ?? "#FFFFFF",
+        title: `para ${train.headsign}`,
+        subtitle:
+          train.status === "stopped"
+            ? `Parado: ${train.fromStationName}`
+            : `Próx.: ${train.toStationName}`,
+        isPill: false,
+      };
+    }
+    if (activeBusVehicle) {
+      const isUnir = activeBusVehicle.operator === "unir";
+      const net = isUnir ? unirNetwork : stcpNetwork;
+      const l = net?.lineMap.get(activeBusVehicle.lineId);
+      return {
+        badge: activeBusVehicle.lineId,
+        badgeBg: l?.color ?? (isUnir ? "#009B77" : "#0072CE"),
+        badgeColor: l?.textColor ?? "#FFFFFF",
+        title: `para ${activeBusVehicle.headsign}`,
+        subtitle:
+          activeBusVehicle.status === "stopped"
+            ? `Parado: ${activeBusVehicle.fromStopName}`
+            : `Próx.: ${activeBusVehicle.toStopName}`,
+        isPill: true,
+      };
+    }
+    if (focusedMetroLine) {
+      return {
+        badge: focusedMetroLine.shortName,
+        badgeBg: focusedMetroLine.color,
+        badgeColor: focusedMetroLine.textColor,
+        title: focusedMetroLine.name,
+        subtitle: `${focusedMetroLine.terminals[0]} – ${focusedMetroLine.terminals[1]}`,
+        isPill: false,
+      };
+    }
+    if (cpTrain) {
+      const l = cpLineMap.get(cpTrain.lineId);
+      return {
+        badge: cpTrain.lineId,
+        badgeBg: l?.color ?? "#006A4E",
+        badgeColor: l?.textColor ?? "#FFFFFF",
+        title: `para ${cpTrain.headsign}`,
+        subtitle:
+          cpTrain.status === "stopped"
+            ? `Parado: ${cpTrain.fromStationName}`
+            : `Próx.: ${cpTrain.toStationName}`,
+        isPill: true,
+      };
+    }
+    if (focusedCpLine) {
+      return {
+        badge: focusedCpLine.shortName,
+        badgeBg: focusedCpLine.color,
+        badgeColor: focusedCpLine.textColor,
+        title: focusedCpLine.name,
+        subtitle: `${focusedCpLine.terminals[0]} – ${focusedCpLine.terminals[1]}`,
+        isPill: true,
+      };
+    }
+    if (activeBusLine) {
+      const isUnir = Boolean(unirLine);
+      return {
+        badge: activeBusLine.id,
+        badgeBg: activeBusLine.color,
+        badgeColor: activeBusLine.textColor,
+        title: `${isUnir ? "UNIR" : "STCP"} ${activeBusLine.id}`,
+        subtitle: `${activeBusLine.terminals[0]} – ${activeBusLine.terminals[1]}`,
+        isPill: true,
+      };
+    }
+    return { title: "Detalhes", subtitle: "" };
+  };
+
+  const peek = getPeekInfo();
 
   const renderCopyButton = (query: string) => {
     const isCopied = copiedQuery === query;
@@ -164,16 +353,136 @@ export default function DetailPanel({
     );
   };
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    dragStartY.current = e.touches[0].clientY;
+  const PEEK_HEIGHT_PX = 84;
+  const MEDIUM_RATIO = 0.54;
+  const EXPANDED_RATIO = 0.82;
+  const isDragging = dragHeightPx !== null;
+  const showPeekBar = sheetSnap === "peek" && !isDragging;
+
+  const toggleSnapFromTap = () => {
+    setSheetSnap((prev) => (prev === "peek" ? "medium" : "peek"));
   };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (dragStartY.current === null) return;
-    const delta = e.changedTouches[0].clientY - dragStartY.current;
-    dragStartY.current = null;
-    if (delta > 65) onClose();
+  const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement | null)?.closest("[data-no-drag]")) return;
+    const aside = asideRef.current;
+    if (!aside) return;
+    const rect = aside.getBoundingClientRect();
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      startHeight: rect.height,
+      startTime: performance.now(),
+      moved: false,
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events without active pointerId
+    }
   };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const state = dragStateRef.current;
+    if (!state || state.pointerId !== e.pointerId) return;
+    const deltaY = e.clientY - state.startY;
+    if (!state.moved && Math.abs(deltaY) <= 6) return;
+    state.moved = true;
+    const vh = window.innerHeight || 844;
+    const nextHeight = Math.max(72, Math.min(vh * 0.88, state.startHeight - deltaY));
+    setDragHeightPx(nextHeight);
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLElement>, cancelled: boolean) => {
+    const state = dragStateRef.current;
+    if (!state || state.pointerId !== e.pointerId) return;
+    dragStateRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore
+    }
+    lastPointerUpAtRef.current = Date.now();
+
+    if (cancelled) {
+      setDragHeightPx(null);
+      return;
+    }
+
+    const deltaY = e.clientY - state.startY;
+    const elapsedMs = Math.max(16, performance.now() - state.startTime);
+    const velocity = deltaY / elapsedMs;
+
+    if (!state.moved) {
+      setDragHeightPx(null);
+      toggleSnapFromTap();
+      return;
+    }
+
+    const vh = window.innerHeight || 844;
+    const mediumPx = vh * MEDIUM_RATIO;
+    const expandedPx = vh * EXPANDED_RATIO;
+    const currentPx = Math.max(72, Math.min(vh * 0.88, state.startHeight - deltaY));
+
+    setDragHeightPx(null);
+
+    if (sheetSnap === "peek" && deltaY > 70) {
+      onClose();
+      return;
+    }
+
+    if (velocity > 0.45) {
+      if (sheetSnap === "expanded") setSheetSnap("medium");
+      else if (sheetSnap === "medium") setSheetSnap("peek");
+      else if (deltaY > 60) onClose();
+      return;
+    }
+    if (velocity < -0.45) {
+      if (sheetSnap === "peek") setSheetSnap("medium");
+      else setSheetSnap("expanded");
+      return;
+    }
+
+    const candidates: { snap: "peek" | "medium" | "expanded"; px: number }[] = [
+      { snap: "peek", px: PEEK_HEIGHT_PX },
+      { snap: "medium", px: mediumPx },
+      { snap: "expanded", px: expandedPx },
+    ];
+    let best = candidates[0];
+    let bestDiff = Math.abs(currentPx - best.px);
+    for (const c of candidates) {
+      const diff = Math.abs(currentPx - c.px);
+      if (diff < bestDiff) {
+        best = c;
+        bestDiff = diff;
+      }
+    }
+    setSheetSnap(best.snap);
+  };
+
+  const handleHandleClick = () => {
+    if (Date.now() - lastPointerUpAtRef.current < 350) return;
+    toggleSnapFromTap();
+  };
+
+  const handleHandleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      toggleSnapFromTap();
+    }
+  };
+
+  const sheetHeightValue =
+    dragHeightPx !== null
+      ? `${Math.round(dragHeightPx)}px`
+      : sheetSnap === "peek"
+        ? `${PEEK_HEIGHT_PX}px`
+        : sheetSnap === "expanded"
+          ? `${EXPANDED_RATIO * 100}dvh`
+          : `${MEDIUM_RATIO * 100}dvh`;
 
   const groupedDepartures = new Map<
     string,
@@ -218,19 +527,95 @@ export default function DetailPanel({
 
   return (
     <aside
-      className={`fixed inset-x-0 bottom-0 z-30 flex max-h-[58dvh] flex-col rounded-t-3xl border border-black/8 bg-white/94 text-slate-900 shadow-2xl shadow-slate-900/15 backdrop-blur-xl md:inset-x-auto md:top-4 md:right-4 md:bottom-auto md:max-h-[calc(100dvh-6.25rem)] md:w-[348px] md:rounded-2xl dark:border-white/10 dark:bg-slate-900/94 dark:text-slate-100 dark:shadow-black/50 ${
+      ref={asideRef}
+      className={`fixed inset-x-0 bottom-0 z-30 flex h-[var(--sheet-h)] flex-col overflow-hidden rounded-t-3xl border border-black/8 bg-white/95 text-slate-900 shadow-2xl shadow-slate-900/15 backdrop-blur-xl ${
+        isDragging ? "transition-none" : "transition-[height] duration-200 ease-out"
+      } md:inset-x-auto md:top-4 md:right-4 md:bottom-auto md:h-auto md:max-h-[calc(100dvh-6.25rem)] md:w-[348px] md:rounded-2xl md:transition-none dark:border-white/10 dark:bg-slate-900/95 dark:text-slate-100 dark:shadow-black/50 ${
         isStationOrStop ? "" : "md:hidden"
       }`}
-      style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+      style={
+        {
+          "--sheet-h": sheetHeightValue,
+          paddingBottom: "max(0.65rem, env(safe-area-inset-bottom))",
+        } as CSSProperties
+      }
     >
-      {/* Mobile drag handle */}
+      {/* Mobile drag/tap handle bar (Pointer Events for touch + mouse) */}
       <div
-        className="flex touch-pan-y flex-col items-center pt-2.5 pb-1 md:hidden"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
+        role="button"
+        tabIndex={0}
+        onClick={handleHandleClick}
+        onKeyDown={handleHandleKeyDown}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(e) => finishDrag(e, false)}
+        onPointerCancel={(e) => finishDrag(e, true)}
+        aria-label={sheetSnap === "peek" ? "Expandir painel" : "Recolher painel"}
+        className="flex min-h-[30px] w-full shrink-0 cursor-grab touch-none select-none flex-col items-center justify-center pt-2.5 pb-1.5 active:cursor-grabbing md:hidden"
       >
-        <span className="h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />
+        <span className="h-1.5 w-11 rounded-full bg-slate-300 dark:bg-slate-600" />
       </div>
+
+      {/* Mobile collapsed peek bar */}
+      {showPeekBar && (
+        <div
+          className="flex shrink-0 cursor-grab touch-none select-none items-center justify-between gap-2 px-4 pt-0 pb-1 active:cursor-grabbing md:hidden"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={(e) => finishDrag(e, false)}
+          onPointerCancel={(e) => finishDrag(e, true)}
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+            {peek.badge && (
+              <span
+                className={`flex shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold shadow-xs ${
+                  peek.isPill ? "h-6 px-2" : "h-6 w-6"
+                }`}
+                style={{
+                  backgroundColor: peek.badgeBg ?? "#64748b",
+                  color: peek.badgeColor ?? "#FFFFFF",
+                }}
+              >
+                {peek.badge}
+              </span>
+            )}
+            <div className="min-w-0 leading-tight">
+              <div className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                {peek.title}
+              </div>
+              {peek.subtitle && (
+                <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  {peek.subtitle}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1" data-no-drag="true">
+            <button
+              type="button"
+              onClick={() => setSheetSnap("medium")}
+              aria-label="Expandir painel"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+            >
+              <ChevronUp className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar painel"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div
+        className={`${
+          showPeekBar ? "hidden md:flex" : "flex"
+        } min-h-0 flex-1 flex-col overflow-hidden`}
+      >
 
       {/* METRO STATION */}
       {station && (
@@ -266,7 +651,7 @@ export default function DetailPanel({
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex shrink-0 items-center gap-0.5">
               {renderCopyButton(
                 `?mode=metro&station=${encodeURIComponent(station.id)}`
               )}
@@ -307,20 +692,48 @@ export default function DetailPanel({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-4 py-3">
+          <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+            {(() => {
+              const stAlerts = metroLineAlerts.filter((a) =>
+                a.lines.some((lid) => station.lines.includes(lid))
+              );
+              if (stAlerts.length === 0) return null;
+              const top = stAlerts[0];
+              const isCritical = top.severity === "critical";
+              return (
+                <div
+                  className={`mb-3 flex items-start gap-2 rounded-xl border px-3 py-2 text-[11px] leading-snug ${
+                    isCritical
+                      ? "border-red-200 bg-red-50 text-red-900 dark:border-red-800/70 dark:bg-red-950/50 dark:text-red-200"
+                      : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200"
+                  }`}
+                >
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-bold">
+                      {top.title}{" "}
+                      <span className="opacity-75">
+                        ({top.lines.join(", ")})
+                      </span>
+                    </div>
+                    <p className="mt-0.5 opacity-90">{top.message}</p>
+                  </div>
+                </div>
+              );
+            })()}
             <div className="mb-2.5 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
               <span className="flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                 Próximos metros
               </span>
               <span className="text-[11px] font-normal text-slate-400">
-                Toque para seguir
+                Até 59 min
               </span>
             </div>
 
             {groupedDepartures.size === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-5 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400">
-                Sem partidas previstas nas linhas visíveis.
+                Sem partidas previstas nos próximos 59 min.
               </div>
             ) : (
               <div className="flex flex-col gap-2">
@@ -449,16 +862,210 @@ export default function DetailPanel({
         </>
       )}
 
-      {/* MOBILE: Vehicle detail view (Metro, STCP or UNIR) */}
-      {!station && !activeBusStop && (train || activeBusVehicle) && (
+      {/* CP STATION */}
+      {!station && cpStation && (() => {
+        const cpGrouped = new Map<
+          string,
+          { lineId: CpLineId; headsign: string; items: CpUpcomingDeparture[] }
+        >();
+        for (const dep of cpDepartures) {
+          const key = `${dep.lineId}|${dep.direction}`;
+          const existing = cpGrouped.get(key);
+          if (existing) existing.items.push(dep);
+          else
+            cpGrouped.set(key, {
+              lineId: dep.lineId,
+              headsign: dep.headsign,
+              items: [dep],
+            });
+        }
+        const isFav = favoriteIds.has(cpStation.id);
+        return (
+          <>
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-4 pt-2 pb-3 md:pt-4 dark:border-slate-700/80">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <MapPin className="h-3.5 w-3.5 text-[#006A4E] dark:text-emerald-400" />
+                  <span>CP — Urbanos do Porto</span>
+                </div>
+                <h2 className="mt-0.5 truncate text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                  {cpStation.name}
+                </h2>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {cpStation.lines.map((lid) => {
+                    const line = cpLineMap.get(lid);
+                    return (
+                      <button
+                        key={lid}
+                        type="button"
+                        onClick={() => onFocusCpLine(lid)}
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold shadow-xs transition-transform hover:scale-105"
+                        style={{
+                          backgroundColor: line?.color ?? "#006A4E",
+                          color: line?.textColor ?? "#FFFFFF",
+                        }}
+                      >
+                        {lid}
+                        <span className="font-medium opacity-95">
+                          {line?.name.replace("Linha de ", "").replace("Linha do ", "")}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-0.5">
+                {renderCopyButton(
+                  `?mode=cp&station=${encodeURIComponent(cpStation.id)}`
+                )}
+                <button
+                  type="button"
+                  onClick={() => onToggleFavorite(cpStation.id, cpStation.name)}
+                  aria-label={
+                    isFav ? "Remover dos favoritos" : "Guardar nos favoritos"
+                  }
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-amber-500 dark:text-slate-400 dark:hover:bg-slate-800"
+                >
+                  <Star
+                    className={`h-4 w-4 ${
+                      isFav ? "fill-amber-400 text-amber-500" : ""
+                    }`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onCenterOn(cpStation.lng, cpStation.lat, 13.8)}
+                  aria-label="Centrar estação"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                >
+                  <Crosshair className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Fechar painel"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+              <div className="mb-2.5 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <span className="flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-[#006A4E] dark:text-emerald-400" />
+                  Próximos comboios
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                  Horário · até 59 min
+                </span>
+              </div>
+
+              {cpGrouped.size === 0 ? (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-5 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400">
+                  Sem partidas previstas nos próximos 59 min.
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {[...cpGrouped.entries()].map(([key, group]) => {
+                    const line = cpLineMap.get(group.lineId);
+                    return (
+                      <div
+                        key={key}
+                        className="rounded-xl border border-slate-200/80 bg-slate-50/90 p-3 dark:border-slate-700/80 dark:bg-slate-800/70"
+                      >
+                        <div className="mb-2 flex items-center gap-2">
+                          <span
+                            className="flex h-6 shrink-0 items-center justify-center rounded-full px-2 text-[11px] font-extrabold shadow-xs"
+                            style={{
+                              backgroundColor: line?.color ?? "#006A4E",
+                              color: line?.textColor ?? "#FFFFFF",
+                            }}
+                          >
+                            {group.lineId}
+                          </span>
+                          <span className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            {group.headsign}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {group.items.map((dep) => {
+                            const isAt = dep.status === "at_station";
+                            const isArr = dep.status === "arriving";
+                            const liveStatus = matchCpDepartureStatus(
+                              dep,
+                              cpLiveItems
+                            );
+                            const isCancelled = Boolean(liveStatus?.cancelled);
+                            const delayMin = liveStatus?.delayMin ?? 0;
+                            return (
+                              <button
+                                key={dep.tripId}
+                                type="button"
+                                onClick={() => onSelectCpTrain(dep.tripId)}
+                                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold tabular-nums transition-all active:scale-95 ${
+                                  isCancelled
+                                    ? "bg-red-50 text-red-700 line-through ring-1 ring-red-200 dark:bg-red-950/60 dark:text-red-300 dark:ring-red-800"
+                                    : isAt
+                                      ? "bg-emerald-100 text-emerald-800 ring-1 ring-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:ring-emerald-700"
+                                      : delayMin > 0
+                                        ? "bg-amber-50 text-amber-900 ring-1 ring-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:ring-amber-700"
+                                        : isArr
+                                          ? "bg-amber-100 text-amber-800 ring-1 ring-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:ring-amber-700"
+                                          : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-800"
+                                }`}
+                              >
+                                {isAt && !isCancelled && (
+                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                )}
+                                <span>
+                                  {dep.scheduledClock
+                                    ? `${dep.scheduledClock} · ${
+                                        isAt ? "Agora" : formatEta(dep.etaSec)
+                                      }`
+                                    : isAt
+                                      ? "Na estação"
+                                      : formatEta(dep.etaSec)}
+                                </span>
+                                {isCancelled ? (
+                                  <span className="rounded-full bg-red-600 px-1.5 py-0.2 text-[9px] font-bold no-underline text-white">
+                                    Suprimido
+                                  </span>
+                                ) : delayMin > 0 ? (
+                                  <span className="rounded-full bg-amber-500/20 px-1.5 py-0.2 text-[9.5px] font-extrabold text-amber-800 dark:text-amber-300">
+                                    +{delayMin} min
+                                  </span>
+                                ) : null}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </>
+        );
+      })()}
+
+      {/* MOBILE: Vehicle detail view (Metro, CP, STCP or UNIR) */}
+      {!station && !cpStation && !activeBusStop && (train || cpTrain || activeBusVehicle) && (
         <div className="flex min-h-0 flex-1 flex-col md:hidden">
           <VehicleDetailView
             train={train}
+            cpTrain={cpTrain}
+            cpLiveStatus={cpLiveStatus}
             busVehicle={activeBusVehicle}
             busLineMap={
               busOperator === "unir"
                 ? unirNetwork?.lineMap
                 : stcpNetwork?.lineMap
+            }
+            lastLiveMs={
+              busOperator === "unir" ? unirLastLiveMs : stcpLastLiveMs
             }
             getBusUpcomingStops={
               busOperator === "unir"
@@ -470,6 +1077,7 @@ export default function DetailPanel({
             onShowFullLine={onShowFullLine}
             onBack={onBackFromVehicle}
             onSelectMetroStation={onSelectStation}
+            onSelectCpStation={onSelectCpStation}
             onSelectBusStop={
               busOperator === "unir" ? onPickUnirStopById : onPickStcpStopById
             }
@@ -477,16 +1085,34 @@ export default function DetailPanel({
         </div>
       )}
 
-      {/* MOBILE: Vertical Line Thermometer (Metro, STCP or UNIR) */}
+      {/* MOBILE: Vertical Line Thermometer (Metro, CP, STCP or UNIR) */}
       {!station &&
+        !cpStation &&
         !activeBusStop &&
         !train &&
+        !cpTrain &&
         !activeBusVehicle &&
         focusedMetroLine && (
           <div className="flex min-h-0 flex-1 flex-col md:hidden">
             <LineThermometer
               metroLine={focusedMetroLine}
               metroTrains={activeTrains}
+              metroAlerts={metroLineAlerts}
+              isFavorite={Boolean(
+                favoriteLineIds?.has(`metro:${focusedMetroLine.id}`)
+              )}
+              onToggleFavorite={
+                onToggleLineFavorite
+                  ? () =>
+                      onToggleLineFavorite(
+                        "metro",
+                        focusedMetroLine.id,
+                        focusedMetroLine.name,
+                        focusedMetroLine.color,
+                        focusedMetroLine.textColor
+                      )
+                  : undefined
+              }
               onBack={onClearFocusedLine}
               onFitLine={onFitFocusedLine}
               onSelectMetroStation={onSelectStation}
@@ -497,10 +1123,49 @@ export default function DetailPanel({
         )}
 
       {!station &&
+        !cpStation &&
         !activeBusStop &&
         !train &&
+        !cpTrain &&
         !activeBusVehicle &&
         !focusedMetroLine &&
+        focusedCpLine && (
+          <div className="flex min-h-0 flex-1 flex-col md:hidden">
+            <LineThermometer
+              cpLine={focusedCpLine}
+              cpTrains={activeCpTrains}
+              isFavorite={Boolean(
+                favoriteLineIds?.has(`cp:${focusedCpLine.id}`)
+              )}
+              onToggleFavorite={
+                onToggleLineFavorite
+                  ? () =>
+                      onToggleLineFavorite(
+                        "cp",
+                        focusedCpLine.id,
+                        focusedCpLine.name,
+                        focusedCpLine.color,
+                        focusedCpLine.textColor
+                      )
+                  : undefined
+              }
+              onBack={onClearFocusedLine}
+              onFitLine={onFitFocusedLine}
+              onSelectCpStation={onSelectCpStation}
+              onSelectCpTrain={onSelectCpTrain}
+              onSwitchCpLine={onFocusCpLine}
+            />
+          </div>
+        )}
+
+      {!station &&
+        !cpStation &&
+        !activeBusStop &&
+        !train &&
+        !cpTrain &&
+        !activeBusVehicle &&
+        !focusedMetroLine &&
+        !focusedCpLine &&
         stcpLine && (
           <div className="flex min-h-0 flex-1 flex-col md:hidden">
             <LineThermometer
@@ -513,6 +1178,19 @@ export default function DetailPanel({
               }
               busStopMap={stcpNetwork?.stopMap}
               busLineMap={stcpNetwork?.lineMap}
+              isFavorite={Boolean(favoriteLineIds?.has(`stcp:${stcpLine.id}`))}
+              onToggleFavorite={
+                onToggleLineFavorite
+                  ? () =>
+                      onToggleLineFavorite(
+                        "stcp",
+                        stcpLine.id,
+                        stcpLine.name,
+                        stcpLine.color,
+                        stcpLine.textColor
+                      )
+                  : undefined
+              }
               onBack={onClearFocusedLine}
               onFitLine={onFitFocusedLine}
               onSelectBusStop={onPickStcpStopById}
@@ -540,6 +1218,19 @@ export default function DetailPanel({
               }
               busStopMap={unirNetwork?.stopMap}
               busLineMap={unirNetwork?.lineMap}
+              isFavorite={Boolean(favoriteLineIds?.has(`unir:${unirLine.id}`))}
+              onToggleFavorite={
+                onToggleLineFavorite
+                  ? () =>
+                      onToggleLineFavorite(
+                        "unir",
+                        unirLine.id,
+                        unirLine.name,
+                        unirLine.color,
+                        unirLine.textColor
+                      )
+                  : undefined
+              }
               onBack={onClearFocusedLine}
               onFitLine={onFitFocusedLine}
               onSelectBusStop={onPickUnirStopById}
@@ -550,13 +1241,19 @@ export default function DetailPanel({
         )}
 
       {/* STCP or UNIR STOP */}
-      {!station && !train && !activeBusVehicle && activeBusStop && (() => {
+      {!station && !cpStation && !train && !cpTrain && !activeBusVehicle && activeBusStop && (() => {
         const isUnir = Boolean(unirStop);
         const op: BusOperator = isUnir ? "unir" : "stcp";
         const net = isUnir ? unirNetwork : stcpNetwork;
         const vehicles = isUnir ? unirVehiclesAtStop : stcpVehiclesAtStop;
         const fallbackColor = isUnir ? "#009B77" : "#0072CE";
-        const arrivals = net ? net.computeStopArrivals(activeBusStop, vehicles) : [];
+        const arrivals = net
+          ? net.computeStopArrivals(
+              activeBusStop,
+              vehicles,
+              simClockSec ?? undefined
+            )
+          : [];
         const isFav = favoriteIds.has(activeBusStop.id);
 
         return (
@@ -601,7 +1298,7 @@ export default function DetailPanel({
                   })}
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-0.5">
                 {renderCopyButton(
                   `?mode=${op}&stop=${encodeURIComponent(activeBusStop.code)}`
                 )}
@@ -646,7 +1343,7 @@ export default function DetailPanel({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-4 py-3">
+            <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
               <div className="mb-2.5 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
                 <span className="flex items-center gap-1.5">
                   <Clock
@@ -659,16 +1356,16 @@ export default function DetailPanel({
                   Próximos autocarros
                 </span>
                 <span className="text-[11px] font-normal text-slate-400">
-                  No sentido da paragem
+                  Todas as linhas · até 59 min
                 </span>
               </div>
               {arrivals.length === 0 ? (
                 <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-5 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400">
-                  Sem viaturas a aproximar-se nas linhas selecionadas.
+                  Sem autocarros a aproximar-se nos próximos 59 min.
                 </div>
               ) : (
                 <div className="flex flex-col gap-2">
-                  {arrivals.slice(0, 10).map((arr) => {
+                  {arrivals.map((arr) => {
                     const v = arr.vehicle;
                     const line = net?.lineMap.get(v.lineId);
                     return (
@@ -707,6 +1404,11 @@ export default function DetailPanel({
                             >
                               {arr.isLive ? "Ao vivo" : "Horário"}
                             </span>
+                            {arr.isLive && arr.delayMin && arr.delayMin >= 3 && (
+                              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-extrabold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                                +{arr.delayMin} min
+                              </span>
+                            )}
                             <span className="font-mono text-[10.5px] tabular-nums text-slate-500 dark:text-slate-400">
                               {arr.distanceM === 0
                                 ? "0 m"
@@ -780,6 +1482,7 @@ export default function DetailPanel({
           </>
         );
       })()}
+      </div>
     </aside>
   );
 }

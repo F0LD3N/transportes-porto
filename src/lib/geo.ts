@@ -137,14 +137,29 @@ export interface PolylineProjection {
   crossTrackM: number;
 }
 
+export interface PolylineProjectionOptions {
+  hintDistM?: number;
+  maxBackM?: number;
+  maxForwardM?: number;
+  headingDeg?: number;
+}
+
+function angularDiffDeg(a: number, b: number): number {
+  const diff = Math.abs((((a - b) % 360) + 540) % 360 - 180);
+  return diff;
+}
+
 /**
  * Orthogonal projection of a [lng, lat] point onto a precomputed polyline
  * using a local equirectangular tangent-plane approximation (accurate to < 0.1% across Porto AMP).
+ * When hintDistM is provided, restricts search to a local route window with optional heading penalty
+ * so parallel opposite-direction tracks or roundabouts don't hijack the projection.
  */
 export function projectPointOntoPolyline(
   seg: PrecomputedSegment,
   lng: number,
-  lat: number
+  lat: number,
+  options?: PolylineProjectionOptions
 ): PolylineProjection {
   const { coords, cumDist } = seg;
   if (coords.length === 0) {
@@ -164,54 +179,77 @@ export function projectPointOntoPolyline(
   const metersPerDegLat = 111_320;
   const metersPerDegLng = 111_320 * cosLat;
 
-  let bestDistSq = Infinity;
-  let bestRouteDist = 0;
-  let bestLng = coords[0][0];
-  let bestLat = coords[0][1];
-  let bestSegIdx = 1;
+  const searchRange = (minDist: number, maxDist: number, useHeading: boolean): PolylineProjection => {
+    let bestScore = Infinity;
+    let bestDistSq = Infinity;
+    let bestRouteDist = 0;
+    let bestLng = coords[0][0];
+    let bestLat = coords[0][1];
+    let bestBearing = 0;
 
-  for (let i = 1; i < coords.length; i++) {
-    const [ax, ay] = coords[i - 1];
-    const [bx, by] = coords[i];
+    for (let i = 1; i < coords.length; i++) {
+      if (cumDist[i] < minDist || cumDist[i - 1] > maxDist) continue;
 
-    const pax = (ax - lng) * metersPerDegLng;
-    const pay = (ay - lat) * metersPerDegLat;
-    const pbx = (bx - lng) * metersPerDegLng;
-    const pby = (by - lat) * metersPerDegLat;
+      const [ax, ay] = coords[i - 1];
+      const [bx, by] = coords[i];
 
-    const abx = pbx - pax;
-    const aby = pby - pay;
-    const abLenSq = abx * abx + aby * aby;
+      const pax = (ax - lng) * metersPerDegLng;
+      const pay = (ay - lat) * metersPerDegLat;
+      const pbx = (bx - lng) * metersPerDegLng;
+      const pby = (by - lat) * metersPerDegLat;
 
-    let t = 0;
-    if (abLenSq > 1e-6) {
-      t = -(pax * abx + pay * aby) / abLenSq;
-      if (t < 0) t = 0;
-      else if (t > 1) t = 1;
+      const abx = pbx - pax;
+      const aby = pby - pay;
+      const abLenSq = abx * abx + aby * aby;
+
+      let t = 0;
+      if (abLenSq > 1e-6) {
+        t = -(pax * abx + pay * aby) / abLenSq;
+        if (t < 0) t = 0;
+        else if (t > 1) t = 1;
+      }
+
+      const cx = pax + abx * t;
+      const cy = pay + aby * t;
+      const distSq = cx * cx + cy * cy;
+      const segBearing = computeBearing(ax, ay, bx, by);
+
+      let score = Math.sqrt(distSq);
+      if (useHeading && options?.headingDeg !== undefined) {
+        const diff = angularDiffDeg(segBearing, options.headingDeg);
+        if (diff > 100) score += 80;
+        else if (diff > 70) score += 25;
+      }
+
+      if (score < bestScore) {
+        bestScore = score;
+        bestDistSq = distSq;
+        bestLng = ax + (bx - ax) * t;
+        bestLat = ay + (by - ay) * t;
+        bestBearing = segBearing;
+        bestRouteDist = cumDist[i - 1] + (cumDist[i] - cumDist[i - 1]) * t;
+      }
     }
 
-    const cx = pax + abx * t;
-    const cy = pay + aby * t;
-    const distSq = cx * cx + cy * cy;
+    return {
+      distM: bestRouteDist,
+      lng: bestLng,
+      lat: bestLat,
+      bearing: bestBearing,
+      crossTrackM: bestDistSq === Infinity ? Infinity : Math.sqrt(bestDistSq),
+    };
+  };
 
-    if (distSq < bestDistSq) {
-      bestDistSq = distSq;
-      bestSegIdx = i;
-      bestLng = ax + (bx - ax) * t;
-      bestLat = ay + (by - ay) * t;
-      bestRouteDist = cumDist[i - 1] + (cumDist[i] - cumDist[i - 1]) * t;
+  if (typeof options?.hintDistM === "number") {
+    const minDist = Math.max(0, options.hintDistM - (options.maxBackM ?? 40));
+    const maxDist = options.hintDistM + (options.maxForwardM ?? 450);
+    const localHit = searchRange(minDist, maxDist, true);
+    if (localHit.crossTrackM <= 120) {
+      return localHit;
     }
   }
 
-  const [s1Lng, s1Lat] = coords[bestSegIdx - 1];
-  const [s2Lng, s2Lat] = coords[bestSegIdx];
-  return {
-    distM: bestRouteDist,
-    lng: bestLng,
-    lat: bestLat,
-    bearing: computeBearing(s1Lng, s1Lat, s2Lng, s2Lat),
-    crossTrackM: Math.sqrt(bestDistSq),
-  };
+  return searchRange(-Infinity, Infinity, options?.headingDeg !== undefined);
 }
 
 function perpendicularDistanceMeters(
