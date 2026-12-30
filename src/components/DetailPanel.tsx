@@ -11,10 +11,12 @@ import {
   Crosshair,
   Link2,
   MapPin,
+  Route,
   Star,
   X,
 } from "lucide-react";
 import { useCopyLink } from "@/hooks/useCopyLink";
+import { getCpPlannerStop, getMetroPlannerStop, type PlannerStop } from "@/lib/route-planner";
 import type { BusNetwork } from "@/lib/bus-engine";
 import { matchCpDepartureStatus } from "@/lib/cp-ip";
 import type { MetroLineAlert } from "@/lib/metro-alerts";
@@ -110,6 +112,7 @@ interface DetailPanelProps {
   onSelectUnirVehicle: (vehicleId: string) => void;
   onPickUnirStopById: (stopId: string) => void;
   onCenterOn: (lng: number, lat: number, zoom?: number) => void;
+  onPlanRouteToStop?: (stop: PlannerStop) => void;
 }
 
 import LineThermometer from "@/components/LineThermometer";
@@ -170,6 +173,7 @@ export default function DetailPanel({
   onSelectUnirVehicle,
   onPickUnirStopById,
   onCenterOn,
+  onPlanRouteToStop,
 }: DetailPanelProps) {
   const asideRef = useRef<HTMLElement | null>(null);
   const dragStateRef = useRef<{
@@ -652,6 +656,20 @@ export default function DetailPanel({
             </div>
 
             <div className="flex shrink-0 items-center gap-0.5">
+              {onPlanRouteToStop && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const st = getMetroPlannerStop(station.id);
+                    if (st) onPlanRouteToStop(st);
+                  }}
+                  title="Como ir para aqui"
+                  aria-label="Como ir para aqui"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-emerald-50 hover:text-emerald-600 dark:text-slate-400 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-400"
+                >
+                  <Route className="h-4 w-4" />
+                </button>
+              )}
               {renderCopyButton(
                 `?mode=metro&station=${encodeURIComponent(station.id)}`
               )}
@@ -915,6 +933,20 @@ export default function DetailPanel({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-0.5">
+                {onPlanRouteToStop && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const st = getCpPlannerStop(cpStation.id);
+                      if (st) onPlanRouteToStop(st);
+                    }}
+                    title="Como ir para aqui"
+                    aria-label="Como ir para aqui"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-emerald-50 hover:text-emerald-600 dark:text-slate-400 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-400"
+                  >
+                    <Route className="h-4 w-4" />
+                  </button>
+                )}
                 {renderCopyButton(
                   `?mode=cp&station=${encodeURIComponent(cpStation.id)}`
                 )}
@@ -1299,6 +1331,30 @@ export default function DetailPanel({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-0.5">
+                {onPlanRouteToStop && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onPlanRouteToStop({
+                        key: `${op}:${activeBusStop.id}`,
+                        mode: op,
+                        id: activeBusStop.id,
+                        name: activeBusStop.name,
+                        code: activeBusStop.code,
+                        lat: activeBusStop.lat,
+                        lng: activeBusStop.lng,
+                        lines: activeBusStop.lines,
+                        normName: activeBusStop.name.toLowerCase(),
+                        normCode: activeBusStop.code.toLowerCase(),
+                      })
+                    }
+                    title="Como ir para aqui"
+                    aria-label="Como ir para aqui"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-emerald-50 hover:text-emerald-600 dark:text-slate-400 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-400"
+                  >
+                    <Route className="h-4 w-4" />
+                  </button>
+                )}
                 {renderCopyButton(
                   `?mode=${op}&stop=${encodeURIComponent(activeBusStop.code)}`
                 )}

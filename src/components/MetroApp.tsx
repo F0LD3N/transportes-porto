@@ -2,7 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Loader2 } from "lucide-react";
+import {
+  Bell,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Footprints,
+  Link2,
+  Loader2,
+  MapPin,
+  X,
+} from "lucide-react";
+import { useCopyLink } from "@/hooks/useCopyLink";
 import Image from "next/image";
 import type { BusNetwork } from "@/lib/bus-engine";
 import {
@@ -15,6 +26,7 @@ import {
 } from "@/lib/cp-engine";
 import {
   computeActiveTrains,
+  formatDistance,
   getLineBounds,
   getLocalDaySeconds,
   getUpcomingDepartures,
@@ -45,6 +57,13 @@ import AboutModal from "@/components/AboutModal";
 import BottomBar from "@/components/BottomBar";
 import DetailPanel from "@/components/DetailPanel";
 import NearbyModal, { type NearbyCandidate } from "@/components/NearbyModal";
+import RoutePlannerModal from "@/components/RoutePlannerModal";
+import {
+  buildPlannedJourneyGeoJson,
+  resolvePlannerStopByKey,
+  type PlannedJourney,
+  type PlannerStop,
+} from "@/lib/route-planner";
 import ServiceAlertBanner from "@/components/ServiceAlertBanner";
 import SplashScreen from "@/components/SplashScreen";
 import type { NetworkVisibility } from "@/lib/transit-3d-layer";
@@ -136,6 +155,32 @@ export default function MetroApp() {
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [mapReady, setMapReady] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const { copiedQuery: copiedRouteQuery, copyLink: copyRouteLink } = useCopyLink();
+  const [plannerOpen, setPlannerOpen] = useState(false);
+  const [plannerInitialOrigin, setPlannerInitialOrigin] =
+    useState<PlannerStop | null>(null);
+  const [plannerInitialDest, setPlannerInitialDest] =
+    useState<PlannerStop | null>(null);
+  const [plannerAutoGpsNonce, setPlannerAutoGpsNonce] = useState(0);
+  const [pendingRouteParams, setPendingRouteParams] = useState<{
+    from: string;
+    to: string;
+  } | null>(null);
+  const [activePlannedJourney, setActivePlannedJourney] =
+    useState<PlannedJourney | null>(null);
+  const [journeyStepsOpen, setJourneyStepsOpen] = useState(false);
+  const [alightAlert, setAlightAlert] = useState<{
+    stages: {
+      stopName: string;
+      lat: number;
+      lng: number;
+      lineLabel: string;
+      isTransfer: boolean;
+    }[];
+    stageIndex: number;
+    distanceM: number | null;
+    triggered: boolean;
+  } | null>(null);
   const [visitCount, setVisitCount] = useState<number | null>(null);
   const [metroLineAlerts, setMetroLineAlerts] = useState<MetroLineAlert[]>([]);
   const [cpLiveItems, setCpLiveItems] = useState<CpLiveDepartureStatus[]>([]);
@@ -368,6 +413,17 @@ export default function MetroApp() {
 
       try {
         const params = new URLSearchParams(window.location.search);
+        const fromParam = params.get("from")?.trim();
+        const toParam = params.get("to")?.trim();
+        if (fromParam && toParam) {
+          setPendingRouteParams({ from: fromParam, to: toParam });
+          if (fromParam.startsWith("stcp:") || toParam.startsWith("stcp:")) {
+            ensureStcpLoaded();
+          }
+          if (fromParam.startsWith("unir:") || toParam.startsWith("unir:")) {
+            ensureUnirLoaded();
+          }
+        }
         const modeParam = params.get("mode")?.toLowerCase();
         const lineParam = params.get("line")?.trim();
         const stationParam = params.get("station")?.trim();
@@ -1628,6 +1684,204 @@ export default function MetroApp() {
     [handlePickStation, handlePickCpStation, handlePickStcpStopById, handlePickUnirStopById]
   );
 
+  useEffect(() => {
+    if (!pendingRouteParams) return;
+    const { from, to } = pendingRouteParams;
+    const needsStcp = from.startsWith("stcp:") || to.startsWith("stcp:");
+    const needsUnir = from.startsWith("unir:") || to.startsWith("unir:");
+    if (needsStcp && !stcpNetwork) return;
+    if (needsUnir && !unirNetwork) return;
+
+    const fromStop = resolvePlannerStopByKey(from, stcpNetwork, unirNetwork);
+    const toStop = resolvePlannerStopByKey(to, stcpNetwork, unirNetwork);
+    const raf = requestAnimationFrame(() => {
+      if (fromStop && toStop) {
+        setPlannerInitialOrigin(fromStop);
+        setPlannerInitialDest(toStop);
+        setPlannerOpen(true);
+      }
+      setPendingRouteParams(null);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [pendingRouteParams, stcpNetwork, unirNetwork]);
+
+  const handleOpenPlanner = useCallback(() => {
+    setPlannerOpen(true);
+    ensureStcpLoaded();
+    ensureUnirLoaded();
+  }, [ensureStcpLoaded, ensureUnirLoaded]);
+
+  const handlePlanRouteToStop = useCallback(
+    (stop: PlannerStop) => {
+      setPlannerInitialOrigin(null);
+      setPlannerInitialDest(stop);
+      setPlannerAutoGpsNonce((n) => n + 1);
+      setPlannerOpen(true);
+      ensureStcpLoaded();
+      ensureUnirLoaded();
+    },
+    [ensureStcpLoaded, ensureUnirLoaded]
+  );
+
+  const handleShowJourneyOnMap = useCallback(
+    (journey: PlannedJourney) => {
+      if (journey.legs.length === 0) return;
+      clearAllSelections();
+      setFocusedMetroLineId(null);
+      setFocusedCpLineId(null);
+      setSelectedStcpLineId(null);
+      setSelectedUnirLineId(null);
+      setPlannerOpen(false);
+      setActivePlannedJourney(journey);
+      setJourneyStepsOpen(false);
+
+      const metroIds = new Set<LineId>();
+      const cpIds = new Set<CpLineId>();
+      const stcpIds = new Set<string>();
+      const unirIds = new Set<string>();
+      for (const leg of journey.legs) {
+        if (leg.mode === "metro") metroIds.add(leg.lineId as LineId);
+        else if (leg.mode === "cp") cpIds.add(leg.lineId as CpLineId);
+        else if (leg.mode === "stcp") stcpIds.add(leg.lineId);
+        else unirIds.add(leg.lineId);
+      }
+      if (metroIds.size > 0) setVisibleLines(metroIds);
+      if (cpIds.size > 0) setVisibleCpLines(cpIds);
+      if (stcpIds.size > 0) setVisibleStcpLines(stcpIds);
+      if (unirIds.size > 0) setVisibleUnirLines(unirIds);
+
+      const firstMode = journey.legs[0].mode;
+      setMode(firstMode);
+      setActiveTab(firstMode);
+
+      const geo = buildPlannedJourneyGeoJson(journey);
+      if (geo.bounds) {
+        triggerFitBounds(geo.bounds);
+      }
+    },
+    [clearAllSelections, triggerFitBounds]
+  );
+
+  const handleToggleAlightAlert = useCallback((journey: PlannedJourney) => {
+    if (journey.legs.length === 0) return;
+    const stages = journey.legs.map((leg, idx) => ({
+      stopName: leg.toStop.name,
+      lat: leg.toStop.lat,
+      lng: leg.toStop.lng,
+      lineLabel: leg.lineLabel,
+      isTransfer: idx < journey.legs.length - 1,
+    }));
+    setAlightAlert((cur) => {
+      const curStage = cur?.stages[cur.stageIndex];
+      if (curStage && stages.some((s) => s.stopName === curStage.stopName)) {
+        return null;
+      }
+      if (
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        Notification.permission === "default"
+      ) {
+        Notification.requestPermission().catch(() => {});
+      }
+      return {
+        stages,
+        stageIndex: 0,
+        distanceM: null,
+        triggered: false,
+      };
+    });
+    setPlannerOpen(false);
+  }, []);
+
+  const currentAlertStage = alightAlert
+    ? alightAlert.stages[alightAlert.stageIndex] ?? null
+    : null;
+  const alertTargetName = currentAlertStage?.stopName ?? null;
+  const alertTargetLat = currentAlertStage?.lat ?? null;
+  const alertTargetLng = currentAlertStage?.lng ?? null;
+
+  useEffect(() => {
+    if (
+      !alertTargetName ||
+      alertTargetLat === null ||
+      alertTargetLng === null ||
+      typeof navigator === "undefined" ||
+      !navigator.geolocation
+    ) {
+      return;
+    }
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const distM = Math.round(
+          haversineMeters(
+            pos.coords.longitude,
+            pos.coords.latitude,
+            alertTargetLng,
+            alertTargetLat
+          )
+        );
+        setAlightAlert((cur) => {
+          if (!cur) return cur;
+          const stage = cur.stages[cur.stageIndex];
+          if (!stage || stage.stopName !== alertTargetName) return cur;
+
+          // Auto-advance from transfer stage once the user has left it behind
+          if (
+            cur.triggered &&
+            cur.stageIndex < cur.stages.length - 1 &&
+            distM > 450
+          ) {
+            return {
+              ...cur,
+              stageIndex: cur.stageIndex + 1,
+              distanceM: null,
+              triggered: false,
+            };
+          }
+
+          const shouldTrigger = !cur.triggered && distM <= 350;
+          if (shouldTrigger) {
+            try {
+              if (
+                typeof window !== "undefined" &&
+                "Notification" in window &&
+                Notification.permission === "granted"
+              ) {
+                new Notification(
+                  stage.isTransfer
+                    ? "Transportes do Porto — Troca próxima!"
+                    : "Transportes do Porto — Quase a chegar!",
+                  {
+                    body: stage.isTransfer
+                      ? `Saia em ${stage.stopName} para trocar de linha (${distM} m).`
+                      : `Prepare-se para sair em ${stage.stopName} (${distM} m).`,
+                  }
+                );
+              }
+            } catch {
+              // Ignore notification errors
+            }
+            try {
+              navigator.vibrate?.([200, 100, 200]);
+            } catch {
+              // Ignore vibrate errors
+            }
+          }
+          return {
+            ...cur,
+            distanceM: distM,
+            triggered: cur.triggered || shouldTrigger,
+          };
+        });
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+    };
+  }, [alertTargetName, alertTargetLat, alertTargetLng]);
+
   const handleCenterPorto = useCallback(() => {
     triggerFlyTo(PORTO_CENTER.lng, PORTO_CENTER.lat, PORTO_CENTER.zoom, false);
   }, [triggerFlyTo]);
@@ -2017,12 +2271,15 @@ export default function MetroApp() {
   const isFavTab = activeTab === "favorites";
 
   const networkVisibility = useMemo<NetworkVisibility>(() => {
+    const journeyModes = new Set<TransitMode>(
+      activePlannedJourney?.legs.map((l) => l.mode) ?? []
+    );
     if (!isFavTab) {
       return {
-        metro: mode === "metro",
-        cp: mode === "cp",
-        stcp: mode === "stcp",
-        unir: mode === "unir",
+        metro: mode === "metro" || journeyModes.has("metro"),
+        cp: mode === "cp" || journeyModes.has("cp"),
+        stcp: mode === "stcp" || journeyModes.has("stcp"),
+        unir: mode === "unir" || journeyModes.has("unir"),
       };
     }
     if (favSelectedLine) {
@@ -2039,7 +2296,7 @@ export default function MetroApp() {
       stcp: favNetworkFilter.has("stcp"),
       unir: favNetworkFilter.has("unir"),
     };
-  }, [isFavTab, mode, favNetworkFilter, favSelectedLine]);
+  }, [isFavTab, mode, favNetworkFilter, favSelectedLine, activePlannedJourney]);
 
   const favMapSets = useMemo(() => {
     const metroLines = new Set<LineId>();
@@ -2311,6 +2568,7 @@ export default function MetroApp() {
         selectedUnirStopId={selectedUnirStopId}
         followingVehicleId={followingVehicleId}
         userLocation={userLocation}
+        plannedJourney={activePlannedJourney}
         is3D={is3D}
         flyToRequest={flyToRequest}
         fitBoundsRequest={fitBoundsRequest}
@@ -2568,6 +2826,7 @@ export default function MetroApp() {
         onSelectUnirVehicle={handleSelectUnirVehicle}
         onPickUnirStopById={handlePickUnirStopById}
         onCenterOn={handleCenterOn}
+        onPlanRouteToStop={handlePlanRouteToStop}
       />
 
       <BottomBar
@@ -2593,6 +2852,7 @@ export default function MetroApp() {
         onCenterPorto={handleCenterPorto}
         visitCount={visitCount}
         onOpenAbout={() => setAboutOpen(true)}
+        onOpenPlanner={handleOpenPlanner}
         isSheetOpen={isSheetOpen}
       />
 
@@ -2601,6 +2861,317 @@ export default function MetroApp() {
         visitCount={visitCount}
         onClose={() => setAboutOpen(false)}
       />
+
+      <RoutePlannerModal
+        open={plannerOpen}
+        stcpNetwork={stcpNetwork}
+        unirNetwork={unirNetwork}
+        stcpLoading={stcpLoading}
+        unirLoading={unirLoading}
+        simClockSec={simClockSec}
+        initialOrigin={plannerInitialOrigin}
+        initialDestination={plannerInitialDest}
+        autoGpsOriginNonce={plannerAutoGpsNonce}
+        activeAlertStopName={currentAlertStage?.stopName ?? null}
+        onClose={() => setPlannerOpen(false)}
+        onShowJourneyOnMap={handleShowJourneyOnMap}
+        onToggleAlightAlert={handleToggleAlightAlert}
+      />
+
+      {activePlannedJourney && !plannerOpen && (() => {
+        const j = activePlannedJourney;
+        const hasTransfer = j.legs.length > 1;
+        const transferStop = hasTransfer ? j.legs[0].toStop : null;
+        const finalAlightStop = j.legs[j.legs.length - 1].toStop;
+        const modeLabel = (m: TransitMode) =>
+          m === "metro" ? "Metro" : m === "cp" ? "CP" : m === "stcp" ? "STCP" : "UNIR";
+        return (
+          <div
+            className={`pointer-events-none fixed inset-x-0 z-30 flex justify-center px-3 ${
+              alightAlert ? "top-16 md:top-[4.75rem]" : "top-3 md:top-4"
+            }`}
+          >
+            <div className="pointer-events-auto flex w-full max-w-[390px] flex-col overflow-hidden rounded-2xl border border-black/8 bg-white/95 text-xs shadow-xl backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/95">
+              {/* Header row */}
+              <div className="flex items-center justify-between gap-2 px-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    {j.legs.map((leg, idx) => (
+                      <div
+                        key={`${leg.mode}-${leg.lineId}-${idx}`}
+                        className="flex items-center gap-1"
+                      >
+                        {idx > 0 && (
+                          <span className="text-[10px] font-bold text-slate-400">
+                            →
+                          </span>
+                        )}
+                        <span
+                          className="inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[10.5px] font-extrabold shadow-xs"
+                          style={{
+                            backgroundColor: leg.color,
+                            color: leg.textColor,
+                          }}
+                        >
+                          {leg.lineLabel}
+                        </span>
+                      </div>
+                    ))}
+                    <span className="shrink-0 font-semibold tabular-nums text-slate-800 dark:text-slate-100">
+                      ~{j.totalMinutes} min
+                    </span>
+                  </div>
+                  <div className="mt-1 truncate text-[10.5px] font-medium text-slate-600 dark:text-slate-300">
+                    {transferStop ? (
+                      <>
+                        <span className="text-amber-700 dark:text-amber-400 font-bold">
+                          Trocar:
+                        </span>{" "}
+                        {transferStop.name} ·{" "}
+                        <span className="font-bold text-slate-800 dark:text-slate-100">
+                          Sair:
+                        </span>{" "}
+                        {finalAlightStop.name}
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-bold text-slate-800 dark:text-slate-100">
+                          Sair em:
+                        </span>{" "}
+                        {finalAlightStop.name}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setJourneyStepsOpen((v) => !v)}
+                    aria-expanded={journeyStepsOpen}
+                    className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-sky-50 px-2 text-[10.5px] font-bold text-sky-700 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300"
+                  >
+                    <span>Passos</span>
+                    {journeyStepsOpen ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleAlightAlert(j)}
+                    className="h-7 rounded-lg bg-amber-50 px-2 text-[10.5px] font-bold text-amber-800 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300"
+                  >
+                    {alightAlert ? "Parar" : "Avisar"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyRouteLink(
+                        `?from=${encodeURIComponent(j.originStop.key)}&to=${encodeURIComponent(j.destinationStop.key)}`
+                      )
+                    }
+                    title="Copiar link da rota"
+                    aria-label="Copiar link da rota"
+                    className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+                      copiedRouteQuery ===
+                      `?from=${encodeURIComponent(j.originStop.key)}&to=${encodeURIComponent(j.destinationStop.key)}`
+                        ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+                    }`}
+                  >
+                    {copiedRouteQuery ===
+                    `?from=${encodeURIComponent(j.originStop.key)}&to=${encodeURIComponent(j.destinationStop.key)}` ? (
+                      <Check className="h-3.5 w-3.5" />
+                    ) : (
+                      <Link2 className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPlannerOpen(true)}
+                    className="h-7 rounded-lg bg-slate-100 px-2 text-[10.5px] font-bold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    Alterar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePlannedJourney(null);
+                      setJourneyStepsOpen(false);
+                    }}
+                    aria-label="Fechar rota planeada"
+                    className="flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Expanded step-by-step instructions */}
+              {journeyStepsOpen && (
+                <ol className="thin-scrollbar flex max-h-56 flex-col gap-2 overflow-y-auto border-t border-slate-200/80 bg-slate-50/70 px-3 py-2.5 text-[11px] text-slate-700 dark:border-slate-700/80 dark:bg-slate-800/50 dark:text-slate-200">
+                  {j.walkAccessM >= 40 && (
+                    <li className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                      <Footprints className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        Caminhar {formatDistance(j.walkAccessM)} até{" "}
+                        <strong>{j.legs[0].fromStop.name}</strong>
+                      </span>
+                    </li>
+                  )}
+                  {j.legs.map((leg, idx) => (
+                    <li
+                      key={`active-step-${idx}`}
+                      className="flex items-start justify-between gap-2 rounded-xl bg-white/90 p-2 ring-1 ring-slate-200/70 dark:bg-slate-900/70 dark:ring-slate-700/70"
+                    >
+                      <div className="flex min-w-0 items-start gap-2">
+                        <span
+                          className="mt-0.5 inline-flex h-5 shrink-0 items-center rounded-full px-1.5 text-[10px] font-extrabold"
+                          style={{
+                            backgroundColor: leg.color,
+                            color: leg.textColor,
+                          }}
+                        >
+                          {leg.lineLabel}
+                        </span>
+                        <div className="min-w-0 leading-snug">
+                          <div>
+                            Apanhar{" "}
+                            <strong>
+                              {modeLabel(leg.mode)} {leg.lineLabel}
+                            </strong>{" "}
+                            em <strong>{leg.fromStop.name}</strong>
+                          </div>
+                          <div className="mt-0.5">
+                            <span className="font-bold text-slate-900 dark:text-white">
+                              Sair em {leg.toStop.name}
+                            </span>{" "}
+                            <span className="text-slate-400">
+                              ({leg.stopCount}{" "}
+                              {leg.stopCount === 1 ? "paragem" : "paragens"} · ~
+                              {leg.durationMin} min)
+                            </span>
+                          </div>
+                          {idx === 0 && hasTransfer && (
+                            <div className="mt-0.5 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                              Trocar aqui
+                              {j.transferWalkM >= 40
+                                ? ` · ${formatDistance(j.transferWalkM)} a pé`
+                                : ""}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCenterOn(leg.toStop.lng, leg.toStop.lat, 15.2)
+                        }
+                        title={`Centrar em ${leg.toStop.name}`}
+                        aria-label={`Centrar em ${leg.toStop.name}`}
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-sky-600 dark:hover:bg-slate-800"
+                      >
+                        <MapPin className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                  {j.walkEgressM >= 40 && (
+                    <li className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                      <Footprints className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        Caminhar {formatDistance(j.walkEgressM)} até ao destino{" "}
+                        <strong>{j.destinationStop.name}</strong>
+                      </span>
+                    </li>
+                  )}
+                </ol>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {alightAlert && currentAlertStage && (() => {
+        const nextStage = alightAlert.stages[alightAlert.stageIndex + 1] ?? null;
+        return (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none fixed inset-x-0 top-3 z-40 flex justify-center px-3 md:top-4"
+          >
+            <div
+              className={`pointer-events-auto flex items-center gap-2.5 rounded-2xl border px-3.5 py-2 text-xs shadow-xl backdrop-blur-xl ${
+                alightAlert.triggered
+                  ? "border-amber-400 bg-amber-500 text-white"
+                  : "border-amber-200/90 bg-white/95 text-slate-900 dark:border-amber-800/70 dark:bg-slate-900/95 dark:text-slate-100"
+              }`}
+            >
+              <Bell
+                className={`h-4 w-4 shrink-0 ${
+                  alightAlert.triggered ? "animate-bounce text-white" : "text-amber-500"
+                }`}
+              />
+              <div className="min-w-0 leading-tight">
+                <div className="font-bold">
+                  {alightAlert.triggered
+                    ? currentAlertStage.isTransfer
+                      ? `Trocar agora em ${currentAlertStage.stopName}!`
+                      : `Quase a chegar! Sair em ${currentAlertStage.stopName}`
+                    : `${currentAlertStage.isTransfer ? "Etapa 1 · Trocar" : "Sair"} em ${currentAlertStage.stopName}`}
+                </div>
+                <div
+                  className={`text-[10.5px] tabular-nums ${
+                    alightAlert.triggered ? "text-amber-50" : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  Linha {currentAlertStage.lineLabel}
+                  {alightAlert.distanceM !== null
+                    ? ` · a ${alightAlert.distanceM} m`
+                    : " · a obter GPS…"}
+                </div>
+              </div>
+              {nextStage && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAlightAlert((cur) =>
+                      cur
+                        ? {
+                            ...cur,
+                            stageIndex: cur.stageIndex + 1,
+                            distanceM: null,
+                            triggered: false,
+                          }
+                        : null
+                    )
+                  }
+                  className={`shrink-0 rounded-lg px-2 py-1 text-[10.5px] font-bold ${
+                    alightAlert.triggered
+                      ? "bg-white/25 text-white hover:bg-white/35"
+                      : "bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300"
+                  }`}
+                >
+                  Seguinte: {nextStage.stopName} →
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setAlightAlert(null)}
+                aria-label="Cancelar alerta de saída"
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+                  alightAlert.triggered
+                    ? "hover:bg-white/20"
+                    : "text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       <SplashScreen mapReady={mapReady} />
 

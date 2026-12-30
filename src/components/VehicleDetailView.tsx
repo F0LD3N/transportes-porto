@@ -11,11 +11,8 @@ import {
 } from "lucide-react";
 import { useCopyLink } from "@/hooks/useCopyLink";
 import { cpLineMap, getCpTrainUpcomingStops } from "@/lib/cp-engine";
-import {
-  formatDistance,
-  getTrainUpcomingStops,
-  lineMap,
-} from "@/lib/metro-engine";
+import { formatDistance, getTrainUpcomingStops, lineMap } from "@/lib/metro-engine";
+import { getStcpFleetInfo } from "@/lib/stcp-fleet";
 import type { BusLine, BusVehicle } from "@/types/bus";
 import type { ActiveCpTrain, CpLiveDepartureStatus } from "@/types/cp";
 import type { ActiveTrain } from "@/types/metro";
@@ -64,6 +61,10 @@ export default function VehicleDetailView({
   const [nowMs, setNowMs] = useState<number | null>(null);
 
   const isLiveBus = busVehicle?.source === "live_gps";
+  const stcpFleetInfo =
+    busVehicle && busVehicle.operator === "stcp"
+      ? getStcpFleetInfo(busVehicle.fleetId)
+      : null;
 
   useEffect(() => {
     if (!isLiveBus) return;
@@ -230,6 +231,30 @@ export default function VehicleDetailView({
               {isLiveBus && gpsAgeSec === null && busVehicle?.delayMin && busVehicle.delayMin >= 3 && (
                 <div className="mt-0.5 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.2 text-[9.5px] font-bold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
                   +{busVehicle.delayMin} min
+                </div>
+              )}
+              {stcpFleetInfo && (
+                <div className="mt-1 flex flex-wrap items-center gap-1 text-[9.5px] font-medium text-slate-600 dark:text-slate-300">
+                  <span className="font-mono font-bold text-slate-500 dark:text-slate-400">
+                    #{stcpFleetInfo.fleetId}
+                  </span>
+                  <span className="truncate">{stcpFleetInfo.model}</span>
+                  <span
+                    className={`inline-flex items-center rounded-full px-1.5 py-0.2 text-[9px] font-bold ${
+                      stcpFleetInfo.fuel === "Elétrico"
+                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
+                        : stcpFleetInfo.fuel === "GNC"
+                          ? "bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300"
+                          : "bg-slate-200/80 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+                    }`}
+                  >
+                    {stcpFleetInfo.fuel === "Elétrico" ? "⚡ Elétrico" : stcpFleetInfo.fuel}
+                  </span>
+                  {stcpFleetInfo.articulated && (
+                    <span className="inline-flex items-center rounded-full bg-violet-100 px-1.5 py-0.2 text-[9px] font-bold text-violet-800 dark:bg-violet-950/70 dark:text-violet-300">
+                      Articulado
+                    </span>
+                  )}
                 </div>
               )}
               {isCp && (

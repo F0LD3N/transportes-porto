@@ -24,6 +24,14 @@ import {
   cpLines,
   cpStationMap,
 } from "@/lib/cp-engine";
+import { getStcpFleetInfo } from "@/lib/stcp-fleet";
+import {
+  buildPlannedJourneyGeoJson,
+  getCpPlannerStop,
+  getMetroPlannerStop,
+  planJourney,
+  resolvePlannerStopByKey,
+} from "@/lib/route-planner";
 import { parseFiwareEntities } from "@/lib/fiware-parser";
 import { parseUnirGtfsRt } from "@/lib/gtfs-rt-parser";
 import type { CompactBusDataset } from "@/types/bus";
@@ -858,5 +866,87 @@ describe("CP real railway geometry & engine", () => {
       assert.ok(Number.isFinite(train.lng), `invalid lng on ${train.tripId}`);
       assert.ok(Number.isFinite(train.bearing), `invalid bearing on ${train.tripId}`);
     }
+  });
+});
+
+describe("STCP fleet identification & intermodal route planner", () => {
+  it("maps verified STCP 4-digit fleet series and returns null for unknown IDs", () => {
+    assert.equal(getStcpFleetInfo("3541")?.fuel, "GNC");
+    assert.equal(getStcpFleetInfo("3541")?.model, "MAN / Caetano City Gold");
+    assert.equal(getStcpFleetInfo("1375")?.fuel, "Elétrico");
+    assert.equal(getStcpFleetInfo("1375")?.model, "Zhongtong N12");
+    assert.equal(getStcpFleetInfo("1305")?.model, "Caetano e.City Gold");
+    assert.equal(getStcpFleetInfo("1110")?.articulated, true);
+    assert.equal(getStcpFleetInfo("1205")?.articulated, true);
+    assert.equal(getStcpFleetInfo("9999"), null);
+    assert.equal(getStcpFleetInfo("abc"), null);
+  });
+
+  it("plans direct Metro, 1-transfer Metro, and intermodal Metro -> CP journeys", () => {
+    // 1. Direct Metro: Trindade -> Aeroporto
+    const direct = planJourney(
+      getMetroPlannerStop("trindade")!,
+      getMetroPlannerStop("aeroporto")!,
+      null,
+      null
+    );
+    assert.ok(direct.length > 0, "expected direct Trindade -> Aeroporto journey");
+    assert.equal(direct[0].transfers, 0);
+    assert.equal(direct[0].legs[0].lineId, "E");
+
+    // 2. 1-transfer Metro: São Bento -> Aeroporto (via Trindade)
+    const xfer = planJourney(
+      getMetroPlannerStop("sao_bento")!,
+      getMetroPlannerStop("aeroporto")!,
+      null,
+      null
+    );
+    assert.ok(xfer.length > 0, "expected São Bento -> Aeroporto journey");
+    assert.equal(xfer[0].transfers, 1);
+    assert.equal(xfer[0].legs[0].lineId, "D");
+    assert.equal(xfer[0].legs[1].lineId, "E");
+
+    // 3. Intermodal Metro -> CP: Bolhão -> Aveiro (via Campanhã)
+    const intermodal = planJourney(
+      getMetroPlannerStop("bolhao")!,
+      getCpPlannerStop("cp_94_38000")!,
+      null,
+      null
+    );
+    assert.ok(intermodal.length > 0, "expected Bolhão -> Aveiro intermodal journey");
+    assert.equal(intermodal[0].transfers, 1);
+    assert.equal(intermodal[0].legs[0].mode, "metro");
+    assert.equal(intermodal[0].legs[1].mode, "cp");
+    assert.equal(intermodal[0].legs[1].lineId, "AV");
+
+    const geo = buildPlannedJourneyGeoJson(intermodal[0]);
+    const transitFeatures = geo.linesGeoJson.features.filter(
+      (f) => f.properties?.kind === "transit"
+    );
+    assert.equal(transitFeatures.length, 2, "expected 2 transit leg polylines");
+    assert.ok(
+      transitFeatures.every((f) => f.geometry.coordinates.length >= 2),
+      "expected real multi-vertex coordinates for both legs"
+    );
+    const pointKinds = geo.pointsGeoJson.features.map((f) => f.properties?.kind);
+    assert.ok(pointKinds.includes("origin"));
+    assert.ok(pointKinds.includes("transfer"));
+    assert.ok(pointKinds.includes("destination"));
+    assert.ok(geo.bounds !== null, "expected valid journey bounds");
+
+    // Verify real departure/arrival clock estimation and key resolution
+    const timed = planJourney(
+      getMetroPlannerStop("trindade")!,
+      getMetroPlannerStop("aeroporto")!,
+      null,
+      null,
+      10 * 3600
+    );
+    assert.ok(timed[0].nextDepartureClock, "expected nextDepartureClock");
+    assert.ok(timed[0].estimatedArrivalClock, "expected estimatedArrivalClock");
+    assert.equal(typeof timed[0].nextDepartureSec, "number");
+
+    assert.equal(resolvePlannerStopByKey("metro:trindade", null, null)?.name, "Trindade");
+    assert.equal(resolvePlannerStopByKey("cp:cp_94_38000", null, null)?.name, "Aveiro");
   });
 });

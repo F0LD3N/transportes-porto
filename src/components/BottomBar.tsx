@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Box, Heart, Info, Loader2, LocateFixed, Moon, Navigation, Sun } from "lucide-react";
+import { Box, Heart, Info, Loader2, LocateFixed, Moon, Navigation, Route, Sun } from "lucide-react";
 import { formatClockShort, isMetroServiceOpen } from "@/lib/time";
 import type { BusDataSource, TransitMode } from "@/types/bus";
 
@@ -26,6 +26,7 @@ interface BottomBarProps {
   onCenterPorto: () => void;
   visitCount: number | null;
   onOpenAbout: () => void;
+  onOpenPlanner: () => void;
   isSheetOpen: boolean;
 }
 
@@ -50,6 +51,7 @@ export default function BottomBar({
   onCenterPorto,
   visitCount,
   onOpenAbout,
+  onOpenPlanner,
   isSheetOpen,
 }: BottomBarProps) {
   const [nowMs, setNowMs] = useState<number | null>(null);
@@ -187,6 +189,17 @@ export default function BottomBar({
           <span className="hidden whitespace-nowrap md:inline">
             Centrar no Porto
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenPlanner}
+          title="Planeador A → B"
+          aria-label="Abrir planeador de viagem"
+          className="flex h-9 items-center gap-1.5 rounded-full bg-slate-100 px-2.5 text-xs font-semibold text-slate-800 ring-1 ring-slate-200 transition-all hover:bg-slate-200 active:scale-95 sm:px-3 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-700"
+        >
+          <Route className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+          <span className="hidden whitespace-nowrap sm:inline">Rotas</span>
         </button>
 
         <span className="px-1 font-mono text-[13px] font-bold tabular-nums text-slate-900 sm:text-sm dark:text-slate-100">

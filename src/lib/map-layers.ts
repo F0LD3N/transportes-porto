@@ -13,6 +13,7 @@ import {
   buildTrainsPointsGeoJson,
   buildUserLocationGeoJson,
 } from "@/lib/map-geojson";
+import { buildPlannedJourneyGeoJson, type PlannedJourney } from "@/lib/route-planner";
 import { cpLineMap, cpLines } from "@/lib/cp-engine";
 import { lineMap, lines } from "@/lib/metro-engine";
 import {
@@ -198,6 +199,12 @@ export const CANONICAL_LAYER_ORDER = [
   // 4. User location blue dot
   "user-location-halo",
   "user-location-dot",
+  // 4b. Planned A -> B journey highlight (below 3D vehicles & badges)
+  "planned-journey-walk",
+  "planned-journey-casing",
+  "planned-journey-core",
+  "planned-journey-points-outer",
+  "planned-journey-points-labels",
   // 5. Vehicle hit/selection halos -> 3D models -> badges (top)
   "unir-vehicles-hit",
   "unir-vehicles-selected",
@@ -520,6 +527,7 @@ export interface EnsureTransitLayersParams {
   selectedUnirStopId: string | null;
   selectedUnirVehicleId: string | null;
   userLocation: UserLocation | null;
+  plannedJourney?: PlannedJourney | null;
   threeState: Transit3DLayerState;
 }
 
@@ -550,6 +558,7 @@ export function ensureTransitLayers({
   selectedUnirStopId,
   selectedUnirVehicleId,
   userLocation,
+  plannedJourney = null,
   threeState,
 }: EnsureTransitLayersParams) {
   declutterAndThemeBasemap(map, isDark);
@@ -1035,6 +1044,106 @@ export function ensureTransitLayers({
         "circle-color": "#2563eb",
         "circle-stroke-width": 2.5,
         "circle-stroke-color": "#ffffff",
+      },
+    });
+  }
+
+  // ---------- PLANNED JOURNEY A -> B OVERLAY ----------
+  const journeyGeo = buildPlannedJourneyGeoJson(plannedJourney);
+  if (!map.getSource("planned-journey-lines")) {
+    map.addSource("planned-journey-lines", {
+      type: "geojson",
+      data: journeyGeo.linesGeoJson,
+    });
+  }
+  if (!map.getSource("planned-journey-points")) {
+    map.addSource("planned-journey-points", {
+      type: "geojson",
+      data: journeyGeo.pointsGeoJson,
+    });
+  }
+  if (!map.getLayer("planned-journey-walk")) {
+    map.addLayer({
+      id: "planned-journey-walk",
+      type: "line",
+      source: "planned-journey-lines",
+      filter: ["==", ["get", "kind"], "walk"],
+      layout: {
+        "line-cap": "round",
+        "line-join": "round",
+      },
+      paint: {
+        "line-color": isDark ? "#cbd5e1" : "#475569",
+        "line-width": 4,
+        "line-dasharray": [1.5, 2],
+        "line-opacity": 0.9,
+      },
+    });
+  }
+  if (!map.getLayer("planned-journey-casing")) {
+    map.addLayer({
+      id: "planned-journey-casing",
+      type: "line",
+      source: "planned-journey-lines",
+      filter: ["==", ["get", "kind"], "transit"],
+      layout: {
+        "line-cap": "round",
+        "line-join": "round",
+      },
+      paint: {
+        "line-color": isDark ? "#0f172a" : "#ffffff",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 8, 14, 12],
+        "line-opacity": 0.95,
+      },
+    });
+  }
+  if (!map.getLayer("planned-journey-core")) {
+    map.addLayer({
+      id: "planned-journey-core",
+      type: "line",
+      source: "planned-journey-lines",
+      filter: ["==", ["get", "kind"], "transit"],
+      layout: {
+        "line-cap": "round",
+        "line-join": "round",
+      },
+      paint: {
+        "line-color": ["get", "color"],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5, 14, 7.5],
+        "line-opacity": 1,
+      },
+    });
+  }
+  if (!map.getLayer("planned-journey-points-outer")) {
+    map.addLayer({
+      id: "planned-journey-points-outer",
+      type: "circle",
+      source: "planned-journey-points",
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 7, 14, 10],
+        "circle-color": ["get", "color"],
+        "circle-stroke-width": 3,
+        "circle-stroke-color": isDark ? "#0f172a" : "#ffffff",
+      },
+    });
+  }
+  if (!map.getLayer("planned-journey-points-labels")) {
+    map.addLayer({
+      id: "planned-journey-points-labels",
+      type: "symbol",
+      source: "planned-journey-points",
+      layout: {
+        "text-field": ["get", "label"],
+        "text-size": 12,
+        "text-font": ["Open Sans Bold", "Arial Unicode MS Bold"],
+        "text-offset": [0, -1.5],
+        "text-anchor": "bottom",
+        "text-allow-overlap": true,
+      },
+      paint: {
+        "text-color": isDark ? "#f8fafc" : "#0f172a",
+        "text-halo-color": isDark ? "#0f172a" : "#ffffff",
+        "text-halo-width": 2,
       },
     });
   }

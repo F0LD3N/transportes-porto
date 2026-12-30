@@ -39,6 +39,8 @@ import {
   handleMissingBadgeImage,
   syncLayerVisibility,
 } from "@/lib/map-layers";
+import { buildPlannedJourneyGeoJson, type PlannedJourney } from "@/lib/route-planner";
+import { getStcpFleetInfo } from "@/lib/stcp-fleet";
 import type { NetworkVisibility } from "@/lib/transit-3d-layer";
 import type {
   ActiveTrain,
@@ -86,6 +88,7 @@ interface MetroMapProps {
   selectedUnirStopId: string | null;
   followingVehicleId: string | null;
   userLocation: UserLocation | null;
+  plannedJourney?: PlannedJourney | null;
   is3D: boolean;
   flyToRequest: FlyToRequest | null;
   fitBoundsRequest: FitBoundsRequest | null;
@@ -148,6 +151,7 @@ interface FloatingLabelContent {
   badgeColor: string;
   stationName: string;
   subtitle: string;
+  fleetCaption?: string;
   isPill: boolean;
 }
 
@@ -181,6 +185,7 @@ export default function MetroMap({
   selectedUnirStopId,
   followingVehicleId,
   userLocation,
+  plannedJourney = null,
   is3D,
   flyToRequest,
   fitBoundsRequest,
@@ -238,6 +243,7 @@ export default function MetroMap({
   const selectedUnirStopRef = useRef(selectedUnirStopId);
   const followingVehicleIdRef = useRef(followingVehicleId);
   const userLocationRef = useRef(userLocation);
+  const plannedJourneyRef = useRef(plannedJourney);
   const followReadyAtRef = useRef<number>(0);
   const lastFollowEaseMsRef = useRef<number>(0);
   const hoveredVehicleRef = useRef<string | null>(null);
@@ -669,6 +675,14 @@ export default function MetroMap({
           const v = activeStcpRef.current.find((b) => b.id === targetId);
           if (v) {
             const line = stcpNetworkRef.current?.lineMap.get(v.lineId);
+            const fleet = getStcpFleetInfo(v.fleetId);
+            const fleetCaption = fleet
+              ? `#${fleet.fleetId} · ${fleet.model} · ${
+                  fleet.fuel === "Elétrico" ? "⚡ Elétrico" : fleet.fuel
+                }${fleet.articulated ? " · Articulado" : ""}`
+              : v.fleetId
+                ? `#${v.fleetId}`
+                : undefined;
             return {
               lng: v.lng,
               lat: v.lat,
@@ -683,6 +697,7 @@ export default function MetroMap({
                   v.status === "stopped"
                     ? "na paragem"
                     : formatDistance(v.distanceToNextM),
+                fleetCaption,
                 isPill: true,
               },
             };
@@ -731,7 +746,7 @@ export default function MetroMap({
         return;
       }
       positionFloatingDom(target.lng, target.lat);
-      const key = `${target.content.id}|${target.content.stationName}|${target.content.subtitle}`;
+      const key = `${target.content.id}|${target.content.stationName}|${target.content.subtitle}|${target.content.fleetCaption ?? ""}`;
       if (forceContent || key !== lastFloatingKeyRef.current) {
         lastFloatingKeyRef.current = key;
         setFloatingLabel(target.content);
@@ -960,6 +975,7 @@ export default function MetroMap({
         selectedUnirStopId: selectedUnirStopRef.current,
         selectedUnirVehicleId: selectedUnirVehicleRef.current,
         userLocation: userLocationRef.current,
+        plannedJourney: plannedJourneyRef.current,
         threeState: {
           getNetworkVisibility: () => networkVisibilityRef.current,
           getTheme: () => themeRef.current,
@@ -1556,6 +1572,17 @@ export default function MetroMap({
     }
   }, [selectedUnirStopId]);
 
+  useEffect(() => {
+    plannedJourneyRef.current = plannedJourney;
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    const geo = buildPlannedJourneyGeoJson(plannedJourney);
+    const linesSrc = map.getSource("planned-journey-lines") as GeoJSONSource | undefined;
+    const ptsSrc = map.getSource("planned-journey-points") as GeoJSONSource | undefined;
+    if (linesSrc) linesSrc.setData(geo.linesGeoJson);
+    if (ptsSrc) ptsSrc.setData(geo.pointsGeoJson);
+  }, [plannedJourney]);
+
   // Handle flyTo requests — reads is3D via ref so toggling 2D/3D never re-flies to an old target
   useEffect(() => {
     const map = mapRef.current;
@@ -1612,26 +1639,33 @@ export default function MetroMap({
       {floatingLabel && (
         <div
           ref={floatingLabelElRef}
-          className="pointer-events-none absolute top-0 left-0 z-[25] flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md will-change-transform dark:bg-slate-900/95 dark:text-slate-100 dark:ring-1 dark:ring-white/10"
+          className="pointer-events-none absolute top-0 left-0 z-[25] flex max-w-[90vw] flex-col items-start gap-0.5 rounded-2xl bg-white/95 px-2.5 py-1 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md will-change-transform dark:bg-slate-900/95 dark:text-slate-100 dark:ring-1 dark:ring-white/10"
         >
-          <span
-            className={`flex shrink-0 items-center justify-center rounded-full text-[9px] font-extrabold ${
-              floatingLabel.isPill ? "h-4.5 px-1.5" : "h-4.5 w-4.5"
-            }`}
-            style={{
-              backgroundColor: floatingLabel.badgeBg,
-              color: floatingLabel.badgeColor,
-            }}
-          >
-            {floatingLabel.badgeText}
-          </span>
-          <span className="max-w-[140px] truncate font-semibold text-slate-900 dark:text-slate-100">
-            {floatingLabel.stationName}
-          </span>
-          <span className="text-slate-400">·</span>
-          <span className="whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-300">
-            {floatingLabel.subtitle}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`flex shrink-0 items-center justify-center rounded-full text-[9px] font-extrabold ${
+                floatingLabel.isPill ? "h-4.5 px-1.5" : "h-4.5 w-4.5"
+              }`}
+              style={{
+                backgroundColor: floatingLabel.badgeBg,
+                color: floatingLabel.badgeColor,
+              }}
+            >
+              {floatingLabel.badgeText}
+            </span>
+            <span className="whitespace-nowrap font-semibold text-slate-900 dark:text-slate-100">
+              {floatingLabel.stationName}
+            </span>
+            <span className="text-slate-400">·</span>
+            <span className="whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-300">
+              {floatingLabel.subtitle}
+            </span>
+          </div>
+          {floatingLabel.fleetCaption && (
+            <div className="pl-1 text-[10px] font-medium whitespace-nowrap text-slate-500 dark:text-slate-400">
+              {floatingLabel.fleetCaption}
+            </div>
+          )}
         </div>
       )}
     </div>
