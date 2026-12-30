@@ -1030,14 +1030,13 @@ export default function Sidebar({
               >
                 <Image
                   src="/cp-logo.svg"
-                  alt=""
-                  width={16}
-                  height={16}
+                  alt="CP"
+                  width={34}
+                  height={18}
                   unoptimized
-                  className="h-4 w-4 shrink-0 rounded-sm"
+                  className="h-3.5 w-auto shrink-0 object-contain md:h-4"
                 />
-                <span className="hidden sm:inline">CP</span>
-                <span className="sr-only sm:hidden">CP</span>
+                <span className="sr-only">CP</span>
               </button>
               <button
                 type="button"
