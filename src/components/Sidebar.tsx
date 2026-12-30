@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -74,6 +75,7 @@ interface SearchOption {
 interface SidebarProps {
   mode: TransitMode;
   activeTab: ActiveTab;
+  favListOpenNonce?: number;
   onChangeTab: (tab: ActiveTab) => void;
   searchInputRef: RefObject<HTMLInputElement | null>;
   onSearchFocus: () => void;
@@ -176,6 +178,7 @@ const MODE_LABELS: Record<TransitMode, string> = {
 export default function Sidebar({
   mode,
   activeTab,
+  favListOpenNonce = 0,
   onChangeTab,
   searchInputRef,
   onSearchFocus,
@@ -265,6 +268,12 @@ export default function Sidebar({
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [highlightIdx, setHighlightIdx] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (favListOpenNonce > 0 && activeTab === "favorites") {
+      setMobileOpen(true);
+    }
+  }, [favListOpenNonce, activeTab]);
   // Both STCP and UNIR start with ALL groups/accordions collapsed
   const [expandedStcpGroup, setExpandedStcpGroup] = useState<StcpGroupId | null>(
     null
@@ -933,6 +942,7 @@ export default function Sidebar({
                   onChangeMode("metro");
                   onChangeTab("metro");
                   setQuery("");
+                  setMobileOpen(false);
                 }}
                 className={`flex h-8 items-center justify-center gap-1 rounded-lg text-[11px] font-bold transition-all md:h-9 md:gap-1.5 md:text-xs ${
                   activeTab === "metro"
@@ -958,6 +968,7 @@ export default function Sidebar({
                   onChangeMode("stcp");
                   onChangeTab("stcp");
                   setQuery("");
+                  setMobileOpen(false);
                 }}
                 className={`flex h-8 items-center justify-center gap-1 rounded-lg text-[11px] font-bold transition-all md:h-9 md:text-xs ${
                   activeTab === "stcp"
@@ -983,6 +994,7 @@ export default function Sidebar({
                   onChangeMode("unir");
                   onChangeTab("unir");
                   setQuery("");
+                  setMobileOpen(false);
                 }}
                 className={`flex h-8 items-center justify-center gap-1 rounded-lg text-[11px] font-bold transition-all md:h-9 md:text-xs ${
                   activeTab === "unir"
@@ -1008,6 +1020,7 @@ export default function Sidebar({
                   onChangeMode("cp");
                   onChangeTab("cp");
                   setQuery("");
+                  setMobileOpen(false);
                 }}
                 className={`flex h-8 items-center justify-center gap-1 rounded-lg text-[11px] font-bold transition-all md:h-9 md:text-xs ${
                   activeTab === "cp"
@@ -1033,6 +1046,7 @@ export default function Sidebar({
                 onClick={() => {
                   onChangeTab("favorites");
                   setQuery("");
+                  setMobileOpen(true);
                 }}
                 className={`flex h-8 items-center justify-center gap-1 rounded-lg text-[11px] font-bold transition-all md:h-9 md:text-xs ${
                   isFavTab

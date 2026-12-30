@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 
 const COUNTER_KEY = "transportes_porto:visits";
-const COUNTER_API_BASE =
-  "https://api.counterapi.dev/v1/transportes-porto-live/visits";
-const FETCH_TIMEOUT_MS = 3_000;
+const ABACUS_BASE = "https://abacus.jasoncameron.dev";
+const ABACUS_NAMESPACE = "transportes-porto-live";
+const ABACUS_KEY = "visits";
+const FETCH_TIMEOUT_MS = 5_000;
 
 let fallbackCount = 1;
 
@@ -56,14 +57,21 @@ async function readCount(): Promise<number> {
   }
 
   try {
-    const res = await fetchWithTimeout(COUNTER_API_BASE, {
-      headers: { Accept: "application/json" },
-    });
+    const res = await fetchWithTimeout(
+      `${ABACUS_BASE}/get/${ABACUS_NAMESPACE}/${ABACUS_KEY}`,
+      {
+        headers: { Accept: "application/json" },
+      }
+    );
     if (res.ok) {
-      const data = (await res.json()) as { count?: number };
-      if (typeof data.count === "number" && Number.isFinite(data.count)) {
-        fallbackCount = Math.max(fallbackCount, data.count);
-        return data.count;
+      const data = (await res.json()) as { value?: number };
+      if (
+        typeof data.value === "number" &&
+        Number.isFinite(data.value) &&
+        data.value > 0
+      ) {
+        fallbackCount = Math.max(fallbackCount, data.value);
+        return data.value;
       }
     }
   } catch {
@@ -95,14 +103,21 @@ async function incrementCount(): Promise<number> {
   }
 
   try {
-    const res = await fetchWithTimeout(`${COUNTER_API_BASE}/up`, {
-      headers: { Accept: "application/json" },
-    });
+    const res = await fetchWithTimeout(
+      `${ABACUS_BASE}/hit/${ABACUS_NAMESPACE}/${ABACUS_KEY}`,
+      {
+        headers: { Accept: "application/json" },
+      }
+    );
     if (res.ok) {
-      const data = (await res.json()) as { count?: number };
-      if (typeof data.count === "number" && Number.isFinite(data.count)) {
-        fallbackCount = Math.max(fallbackCount, data.count);
-        return data.count;
+      const data = (await res.json()) as { value?: number };
+      if (
+        typeof data.value === "number" &&
+        Number.isFinite(data.value) &&
+        data.value > 0
+      ) {
+        fallbackCount = Math.max(fallbackCount, data.value);
+        return data.value;
       }
     }
   } catch {

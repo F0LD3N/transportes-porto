@@ -125,6 +125,14 @@ function mergeFreshVehicles(
 export default function MetroApp() {
   const [mode, setMode] = useState<TransitMode>("metro");
   const [activeTab, setActiveTab] = useState<ActiveTab>("metro");
+  const [favListOpenNonce, setFavListOpenNonce] = useState(0);
+  const vehicleReturnContextRef = useRef<
+    | { kind: "stop"; mode: TransitMode; id: string }
+    | { kind: "line"; mode: TransitMode; lineId: string }
+    | { kind: "favorites" }
+    | { kind: "list" }
+    | null
+  >(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [mapReady, setMapReady] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -715,12 +723,12 @@ export default function MetroApp() {
     [stcpNetwork, unirNetwork, triggerFitBounds]
   );
 
-  // Poll /api/stcp/vehicles whenever in STCP mode or Favorites tab (5s active, 15s idle so header always has real count)
+  // Poll /api/stcp/vehicles whenever in STCP mode or Favorites tab (3s active, 15s idle so header always has real count)
   const stcpHasActive =
     visibleStcpLines.size > 0 || Boolean(selectedStcpStopId);
   const stcpPollNeeded = mode === "stcp" || activeTab === "favorites";
   const stcpPollIntervalMs =
-    stcpHasActive || activeTab === "favorites" ? 5_000 : 15_000;
+    stcpHasActive || activeTab === "favorites" ? 3_000 : 15_000;
 
   useEffect(() => {
     if (!stcpPollNeeded) return;
@@ -786,12 +794,12 @@ export default function MetroApp() {
     };
   }, [stcpPollNeeded, stcpPollIntervalMs]);
 
-  // Poll /api/unir/vehicles whenever in UNIR mode or Favorites tab (5s active, 15s idle)
+  // Poll /api/unir/vehicles whenever in UNIR mode or Favorites tab (3s active, 15s idle)
   const unirHasActive =
     visibleUnirLines.size > 0 || Boolean(selectedUnirStopId);
   const unirPollNeeded = mode === "unir" || activeTab === "favorites";
   const unirPollIntervalMs =
-    unirHasActive || activeTab === "favorites" ? 5_000 : 15_000;
+    unirHasActive || activeTab === "favorites" ? 3_000 : 15_000;
 
   useEffect(() => {
     if (!unirPollNeeded) return;
@@ -1101,8 +1109,75 @@ export default function MetroApp() {
     [handleSelectCpStation, triggerFlyTo]
   );
 
+  const captureVehicleReturnContext = useCallback(() => {
+    if (selectedStationId) {
+      vehicleReturnContextRef.current = {
+        kind: "stop",
+        mode: "metro",
+        id: selectedStationId,
+      };
+    } else if (selectedCpStationId) {
+      vehicleReturnContextRef.current = {
+        kind: "stop",
+        mode: "cp",
+        id: selectedCpStationId,
+      };
+    } else if (selectedStcpStopId) {
+      vehicleReturnContextRef.current = {
+        kind: "stop",
+        mode: "stcp",
+        id: selectedStcpStopId,
+      };
+    } else if (selectedUnirStopId) {
+      vehicleReturnContextRef.current = {
+        kind: "stop",
+        mode: "unir",
+        id: selectedUnirStopId,
+      };
+    } else if (focusedMetroLineId) {
+      vehicleReturnContextRef.current = {
+        kind: "line",
+        mode: "metro",
+        lineId: focusedMetroLineId,
+      };
+    } else if (focusedCpLineId) {
+      vehicleReturnContextRef.current = {
+        kind: "line",
+        mode: "cp",
+        lineId: focusedCpLineId,
+      };
+    } else if (selectedStcpLineId) {
+      vehicleReturnContextRef.current = {
+        kind: "line",
+        mode: "stcp",
+        lineId: selectedStcpLineId,
+      };
+    } else if (selectedUnirLineId) {
+      vehicleReturnContextRef.current = {
+        kind: "line",
+        mode: "unir",
+        lineId: selectedUnirLineId,
+      };
+    } else if (activeTab === "favorites") {
+      vehicleReturnContextRef.current = { kind: "favorites" };
+    } else {
+      vehicleReturnContextRef.current = { kind: "list" };
+    }
+  }, [
+    activeTab,
+    focusedCpLineId,
+    focusedMetroLineId,
+    selectedCpStationId,
+    selectedStationId,
+    selectedStcpLineId,
+    selectedStcpStopId,
+    selectedUnirLineId,
+    selectedUnirStopId,
+  ]);
+
   const handleSelectCpTrain = useCallback(
     (tripId: string) => {
+      captureVehicleReturnContext();
       clearAllSelections();
       setMode("cp");
       setSelectedCpTrainId(tripId);
@@ -1113,7 +1188,7 @@ export default function MetroApp() {
         triggerFlyTo(tr.lng, tr.lat, 14.8, true, 56, (tr.bearing + 20) % 360);
       }
     },
-    [clearAllSelections, activeCpTrains, triggerFlyTo]
+    [captureVehicleReturnContext, clearAllSelections, activeCpTrains, triggerFlyTo]
   );
 
   // STCP group/line handlers (clean empty state when cleared/toggled off)
@@ -1266,6 +1341,7 @@ export default function MetroApp() {
 
   const handleSelectTrain = useCallback(
     (tripId: string) => {
+      captureVehicleReturnContext();
       clearAllSelections();
       setSelectedTrainId(tripId);
       setFollowingVehicleId(tripId);
@@ -1282,11 +1358,12 @@ export default function MetroApp() {
         );
       }
     },
-    [clearAllSelections, activeTrains, triggerFlyTo]
+    [captureVehicleReturnContext, clearAllSelections, activeTrains, triggerFlyTo]
   );
 
   const handleSelectStcpVehicle = useCallback(
     (vehicleId: string) => {
+      captureVehicleReturnContext();
       clearAllSelections();
       setSelectedStcpVehicleId(vehicleId);
       setFollowingVehicleId(vehicleId);
@@ -1296,11 +1373,12 @@ export default function MetroApp() {
         triggerFlyTo(v.lng, v.lat, 17.1, true, 60, (v.bearing + 25) % 360);
       }
     },
-    [clearAllSelections, activeStcpVehicles, triggerFlyTo]
+    [captureVehicleReturnContext, clearAllSelections, activeStcpVehicles, triggerFlyTo]
   );
 
   const handleSelectUnirVehicle = useCallback(
     (vehicleId: string) => {
+      captureVehicleReturnContext();
       clearAllSelections();
       setSelectedUnirVehicleId(vehicleId);
       setFollowingVehicleId(vehicleId);
@@ -1310,7 +1388,7 @@ export default function MetroApp() {
         triggerFlyTo(v.lng, v.lat, 17.1, true, 60, (v.bearing + 25) % 360);
       }
     },
-    [clearAllSelections, activeUnirVehicles, triggerFlyTo]
+    [captureVehicleReturnContext, clearAllSelections, activeUnirVehicles, triggerFlyTo]
   );
 
   const handleSelectStcpStop = useCallback(
@@ -1784,6 +1862,7 @@ export default function MetroApp() {
   ]);
 
   const handleShowFullLine = useCallback(() => {
+    vehicleReturnContextRef.current = null;
     setFollowingVehicleId(null);
     if (selectedTrain) {
       const lid = selectedTrain.lineId;
@@ -1838,6 +1917,33 @@ export default function MetroApp() {
     setSelectedCpTrainId(null);
     setSelectedStcpVehicleId(null);
     setSelectedUnirVehicleId(null);
+
+    const ctx = vehicleReturnContextRef.current;
+    vehicleReturnContextRef.current = null;
+
+    if (!ctx) return;
+
+    if (ctx.kind === "stop") {
+      setFocusedMetroLineId(null);
+      setFocusedCpLineId(null);
+      setSelectedStcpLineId(null);
+      setSelectedUnirLineId(null);
+      if (ctx.mode === "metro") setSelectedStationId(ctx.id);
+      else if (ctx.mode === "cp") setSelectedCpStationId(ctx.id);
+      else if (ctx.mode === "stcp") setSelectedStcpStopId(ctx.id);
+      else setSelectedUnirStopId(ctx.id);
+    } else if (ctx.kind === "favorites") {
+      setFocusedMetroLineId(null);
+      setFocusedCpLineId(null);
+      setSelectedStcpLineId(null);
+      setSelectedUnirLineId(null);
+      setFavListOpenNonce((n) => n + 1);
+    } else if (ctx.kind === "list") {
+      setFocusedMetroLineId(null);
+      setFocusedCpLineId(null);
+      setSelectedStcpLineId(null);
+      setSelectedUnirLineId(null);
+    }
   }, []);
 
   const stcpVehiclesAtStop = useMemo(() => {
@@ -2228,6 +2334,7 @@ export default function MetroApp() {
       <Sidebar
         mode={mode}
         activeTab={activeTab}
+        favListOpenNonce={favListOpenNonce}
         onChangeTab={handleChangeTab}
         searchInputRef={searchInputRef}
         onSearchFocus={handleSearchFocus}

@@ -666,6 +666,102 @@ describe("CP IP delay parser & STCP/UNIR GPS vs GTFS delay detection", () => {
     )[0];
     assert.equal(onTimeVeh.delayMin, undefined);
   });
+
+  it("compensates stale observedAt GPS latency for moving buses without moving stopped buses", () => {
+    const dataset: CompactBusDataset<"lote1"> = {
+      version: 2,
+      stops: [
+        { id: "s1", code: "A1", name: "Origem", lat: 41.15, lng: -8.62 },
+        { id: "s2", code: "A2", name: "Destino", lat: 41.15, lng: -8.6 },
+      ],
+      lines: [
+        {
+          id: "200",
+          groupId: "lote1",
+          name: "Origem – Destino",
+          color: "#0072CE",
+          textColor: "#FFFFFF",
+          terminals: ["Origem", "Destino"],
+          headwayMin: 20,
+          stopIds: ["s1", "s2"],
+          shape: [
+            [-8.62, 41.15],
+            [-8.6, 41.15],
+          ],
+          departuresOutSec: [8 * 3600],
+        },
+      ],
+    };
+    const net = createBusNetwork("stcp", dataset);
+    const nowWallMs = Date.parse("2026-12-30T22:32:00Z");
+    const observed20sAgo = new Date(nowWallMs - 20_000).toISOString();
+
+    const [moving] = net.mapLiveVehicles(
+      [
+        {
+          id: "m1",
+          fleetId: "1",
+          lineId: "200",
+          direction: 0,
+          lat: 41.15,
+          lng: -8.615,
+          bearing: 90,
+          speedMs: 10,
+          observedAt: observed20sAgo,
+        },
+      ],
+      new Set(["200"]),
+      0,
+      undefined,
+      undefined,
+      nowWallMs
+    );
+    const [baseline] = net.mapLiveVehicles(
+      [
+        {
+          id: "m1",
+          fleetId: "1",
+          lineId: "200",
+          direction: 0,
+          lat: 41.15,
+          lng: -8.615,
+          bearing: 90,
+          speedMs: 10,
+          observedAt: new Date(nowWallMs).toISOString(),
+        },
+      ],
+      new Set(["200"]),
+      0,
+      undefined,
+      undefined,
+      nowWallMs
+    );
+    const advM = haversineMeters(baseline.lng, baseline.lat, moving.lng, moving.lat);
+    assert.ok(advM > 120 && advM <= 220, `expected damped compensation ~144m, got ${advM.toFixed(1)}m`);
+
+    const [stopped] = net.mapLiveVehicles(
+      [
+        {
+          id: "s1",
+          fleetId: "2",
+          lineId: "200",
+          direction: 0,
+          lat: 41.15,
+          lng: -8.615,
+          bearing: 90,
+          speedMs: 0,
+          observedAt: observed20sAgo,
+        },
+      ],
+      new Set(["200"]),
+      0,
+      undefined,
+      undefined,
+      nowWallMs
+    );
+    const stoppedShiftM = haversineMeters(-8.615, 41.15, stopped.lng, stopped.lat);
+    assert.ok(stoppedShiftM < 1, `expected stopped bus not to drift, got ${stoppedShiftM.toFixed(2)}m`);
+  });
 });
 
 describe("CP real railway geometry & engine", () => {

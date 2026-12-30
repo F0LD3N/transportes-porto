@@ -69,7 +69,8 @@ export interface BusNetwork<G extends string = string> {
     visibleLines?: Set<string>,
     elapsedSincePollSec?: number,
     prevPositions?: Map<string, PreviousVehicleSnapshot>,
-    nowSec?: number
+    nowSec?: number,
+    nowWallMs?: number
   ) => BusVehicle[];
   computeStopArrivals: (
     stop: BusStopWithLines,
@@ -497,11 +498,12 @@ export function createBusNetwork<G extends string>(
     visibleLines?: Set<string>,
     elapsedSincePollSec = 0,
     prevPositions?: Map<string, PreviousVehicleSnapshot>,
-    nowSec?: number
+    nowSec?: number,
+    nowWallMs = Date.now()
   ): BusVehicle[] => {
     if (visibleLines && visibleLines.size === 0) return [];
     const mapped: BusVehicle[] = [];
-    // Keep dead-reckoning bounded so delayed GPS never overshoots and rubber-bands backward
+    // Fallback dead-reckoning bound when observedAt is absent
     const dtSec = Math.max(0, Math.min(3.5, elapsedSincePollSec));
 
     for (const raw of rawVehicles) {
@@ -513,9 +515,26 @@ export function createBusNetwork<G extends string>(
       if (!dir || dir.stops.length < 2) continue;
 
       const lastIdx = dir.stops.length - 1;
-      const maxSpeedMs = operator === "unir" ? 22 : 11.5;
+      const maxSpeedMs = operator === "unir" ? 22 : 16.5;
       const moveSpeed =
         raw.speedMs > 0.6 ? Math.min(raw.speedMs, maxSpeedMs) : 0;
+      const parsedObserved = raw.observedAt ? Date.parse(raw.observedAt) : NaN;
+      const obsAgeSec = Number.isFinite(parsedObserved)
+        ? (nowWallMs - parsedObserved) / 1000
+        : NaN;
+
+      // Damped GPS latency compensation along the route for moving buses
+      let leadDistM = 0;
+      if (moveSpeed > 1.2) {
+        if (Number.isFinite(obsAgeSec) && obsAgeSec >= 0 && obsAgeSec <= 90) {
+          const compSec = Math.min(18, obsAgeSec * 0.72);
+          leadDistM = Math.min(220, moveSpeed * compSec);
+        } else {
+          leadDistM = Math.min(220, moveSpeed * dtSec);
+        }
+      } else if (dtSec > 0 && moveSpeed > 0) {
+        leadDistM = moveSpeed * dtSec;
+      }
 
       const prev = prevPositions?.get(raw.id);
       const sameRoutePrev =
@@ -562,20 +581,22 @@ export function createBusNetwork<G extends string>(
         }
         const advDist = Math.min(
           dir.fullPolyline.totalDist,
-          baseDistM + moveSpeed * dtSec
+          baseDistM + leadDistM
         );
         const snapped = interpolatePolylineAtDist(dir.fullPolyline, advDist);
         lat = snapped.lat;
         lng = snapped.lng;
         bearing = snapped.bearing;
         routeDistM = advDist;
-      } else if (dtSec > 0 && moveSpeed > 0) {
+      } else if (leadDistM > 0) {
         // Off-route fallback: short straight dead-reckoning capped at 3.5s
-        const distAdv = moveSpeed * dtSec;
-        const rad = toRad(raw.bearing);
-        lat += (Math.cos(rad) * distAdv) / 111_320;
-        lng +=
-          (Math.sin(rad) * distAdv) / (111_320 * Math.cos(toRad(raw.lat)));
+        const distAdv = Math.min(leadDistM, moveSpeed * dtSec);
+        if (distAdv > 0) {
+          const rad = toRad(raw.bearing);
+          lat += (Math.cos(rad) * distAdv) / 111_320;
+          lng +=
+            (Math.sin(rad) * distAdv) / (111_320 * Math.cos(toRad(raw.lat)));
+        }
       }
 
       // Smooth blend from previous validated position during the first 1.5s after a poll
@@ -622,7 +643,6 @@ export function createBusNetwork<G extends string>(
         ? 10
         : Math.max(5, Math.round(distToTo / speedEst));
 
-      const parsedObserved = raw.observedAt ? Date.parse(raw.observedAt) : NaN;
       const delayMin =
         nowSec !== undefined
           ? estimateScheduleDelayMin(dir, line.headwayMin, toIdx, nowSec, etaSec)
