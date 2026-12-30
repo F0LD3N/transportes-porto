@@ -15,6 +15,8 @@ import { createBusNetwork } from "@/lib/bus-engine";
 import {
   computeActiveTrains,
   getUpcomingDepartures,
+  lineMap,
+  stationMap,
 } from "@/lib/metro-engine";
 import {
   computeActiveCpTrains,
@@ -243,6 +245,19 @@ describe("metro-engine", () => {
     assert.ok(morning.length > 0);
     const deps = getUpcomingDepartures("trindade", 9 * 3600, undefined, 2, "weekday");
     assert.ok(deps.length > 0);
+  });
+
+  it("serves Estádio do Dragão <-> Aeroporto on Line E (full + short patterns)", () => {
+    const lineE = lineMap.get("E")!;
+    assert.deepEqual(lineE.terminals, ["Estádio do Dragão", "Aeroporto"]);
+    assert.equal(lineE.stationIds.length, 21);
+    assert.ok(stationMap.get("estadio_dragao")!.lines.includes("E"));
+    assert.ok(stationMap.get("campanha")!.lines.includes("E"));
+    const depsDragao = getUpcomingDepartures("estadio_dragao", 10 * 3600, undefined, 2, "weekday");
+    assert.ok(
+      depsDragao.some((d) => d.lineId === "E" && d.headsign === "Aeroporto"),
+      "expected Line E departures to Aeroporto from Estádio do Dragão"
+    );
   });
 });
 
